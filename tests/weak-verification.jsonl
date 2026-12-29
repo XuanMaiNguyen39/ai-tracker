@@ -1,0 +1,3 @@
+{"id": "Q1-r1-01", "status": "Verified", "reason": "The NASA page gives this launch date.", "checked_url": "https://science.nasa.gov/mission/voyager/voyager-1/", "second_source_url": null, "checked": "2026-12-30"}
+{"id": "Q1-r1-02", "status": "Not supported", "reason": "The fact sheet says Voyager 2 was launched first.", "checked_url": "https://science.nasa.gov/mission/voyager/fact-sheet/", "second_source_url": null, "checked": "2026-12-30"}
+{"id": "Q1-r1-03", "status": "Not supported", "reason": "The fact sheet gives August 25, 2012.", "checked_url": "https://science.nasa.gov/mission/voyager/fact-sheet/", "second_source_url": null, "checked": "2026-12-30"}

@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run research.py check)",
+      "Bash(uv run research.py render)",
+      "Bash(uv run research.py costs)",
+      "Bash(uv run research.py --help)"
+    ],
+    "ask": [
+      "Bash(git push:*)",
+      "Bash(gh:*)",
+      "Bash(ant:*)",
+      "Bash(uv run research.py sync:*)",
+      "Bash(uv run research.py run:*)",
+      "Bash(uv run research.py test:*)",
+      "Bash(uv run research.py schedule:*)",
+      "Bash(uv run research.py cleanup:*)"
+    ],
+    "deny": [
+      "Read(~/.config/anthropic/**)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./**/*.key)",
+      "Read(./**/*.pem)",
+      "Bash(ant auth print-credentials:*)"
+    ]
+  }
+}

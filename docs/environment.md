@@ -1,0 +1,62 @@
+# Environment guide
+
+## Status
+
+| Part | State on 30 December 2026 |
+|---|---|
+| Claude Code project | Ready |
+| `ant` and `uv` on this Mac | Installed (2.24.0 and 0.14.0) |
+| Agent files | Written and checked against Anthropic's published file format |
+| Console workspace and sign-in | Waiting for the owner |
+| Agents and cloud environment | Not created yet |
+| Tests that use the agents | Not run yet, so nothing below is proven end to end |
+| Schedule | Not created. The schedule test creates it and pauses it straight away |
+| GitHub | Left for later. Changes are tracked with Git on this Mac only |
+
+## What each tool does
+- **Claude Code** is where the project is built and changed.
+- **Claude Managed Agents** runs the research agents on Anthropic's servers.
+- **`ant`** is Anthropic's command-line tool. It signs you in and creates the agents.
+- **`uv`** runs the project's Python script and fetches the libraries it needs.
+
+## First-time setup
+1. At https://platform.claude.com, make sure there is credit. Create a workspace called `ai-tracker` and give it a $10 monthly spend limit.
+2. In Terminal, run `ant auth login` and choose that workspace. No API key is needed.
+3. `uv run research.py check` confirms the connection.
+4. `uv run research.py sync --yes` creates the agents.
+5. `uv run research.py test --yes` runs the tests. The caps add up to $4, and the script won't start a test that could take the total past $5. Each run can end slightly over its cap.
+
+If Claude Code says its own `/login` is expiring or has ended, run `/login` before going on, or it can switch to the `ant` sign-in without asking, which sends the conversation to your Console organization and bills it.
+
+## Commands
+Run these in the project folder.
+
+| Command | What it does | Costs money |
+|---|---|---|
+| `uv run research.py check` | Checks the connection and models | No |
+| `uv run research.py sync` | Previews agent changes. Add `--yes` to make them | No |
+| `uv run research.py run "your request" --yes` | Starts a research run, shows progress and saves the files | Yes |
+| `uv run research.py watch SESSION` | Goes back to a run that is still going | No extra |
+| `uv run research.py collect SESSION` | Downloads a run's files again | No |
+| `uv run research.py stop SESSION` | Stops a run | No |
+| `uv run research.py costs` | Shows what each run cost | No |
+| `uv run research.py test --yes` | Runs the setup tests | Yes |
+| `uv run research.py schedule pause` | Pauses the schedule | No |
+| `uv run research.py cleanup --yes` | Deletes test runs and test files from the workspace | No |
+
+Results land in `runs/`, one folder per run: `report.md`, `evidence-log.csv` and the agents' working files.
+
+## Choices to know about
+- **Websites:** agents reach only the sites in `settings.yaml`. That is a small test list until the product brief sets the real one.
+- **File boundaries:** Managed Agents has no setting I found for limiting which files an agent can write. The instructions set the rule, and `research.py` checks every write after each run.
+- **Dynamic workflows and async tools are off.** They let agents do more at once, but they add cost and make the caps less exact. Revisit them for much larger research jobs.
+- **The schedule** runs only the small test helper for now, because there is no research topic yet.
+- **Stored data:** Anthropic keeps run transcripts until they are deleted. Don't put confidential material in requests.
+
+## Still open
+Research topics, sources, time period, output format, the real run budget, a real schedule, and whether the code goes on GitHub.
+
+## Remove everything
+1. `uv run research.py cleanup --all --yes` permanently archives the agents, environment and schedule, and deletes the test runs and files. It does not delete real research runs. Delete those in the Console.
+2. `ant auth logout` signs this Mac out.
+3. Delete `ant`, `uv` and `uvx` from `~/.local/bin`, then this folder.

@@ -1,0 +1,44 @@
+# The one file to edit when you want to change how the research agents behave.
+# After a change, run: uv run research.py sync
+
+project: ai-tracker
+
+# Which Claude model each agent uses, and how hard it thinks (low, medium, high, xhigh, max).
+models:
+  lead:        {id: claude-opus-5-6, effort: medium}
+  researcher:  {id: claude-sonnet-5-6, effort: medium}
+  verifier:    {id: claude-sonnet-5-6, effort: medium}
+  synthesiser: {id: claude-opus-5-6, effort: medium}
+  tester:      {id: claude-haiku-5-5, effort: low}   # small helper used only for setup tests
+
+# Websites the agents may search and read. Nothing else is reachable.
+# This is a test list. The product brief decides the real one.
+allowed_hosts:
+  - nasa.gov
+  - "*.nasa.gov"
+  - www.esa.int
+
+# Slots the product brief will fill. They are copied into every agent's instructions.
+brief:
+  topic: "Not set. Take it from the request."
+  sources: "Not set. Prefer primary and official sources."
+  time_period: "Not set. Take it from the request."
+  output_format: "Not set. Use a short Markdown report."
+
+# Spending caps in US cents. A run pauses at its cap and can end slightly over it.
+budgets:
+  run: 500            # each real research run
+  tests_total: 500    # all setup tests together
+  tests:
+    smoke: 10
+    full: 275
+    verifier: 50
+    grader: 50
+    schedule: 15
+
+grader_max_iterations: 2
+
+# Created, then paused straight away. Nothing runs by itself while it is paused.
+schedule:
+  cron: "0 9 * * 1"   # Mondays at 09:00
+  timezone: UTC

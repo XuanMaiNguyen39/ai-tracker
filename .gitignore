@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.DS_Store
+.env*
+*.key
+*.pem
+.claude/settings.local.json
+# Research outputs and spending records stay on this computer
+runs/
+.state/
