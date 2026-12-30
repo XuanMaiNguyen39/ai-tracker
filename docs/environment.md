@@ -61,6 +61,7 @@ Run these in `web/`. All are free.
 | `npm run typecheck` | Checks that the parts of the code fit together |
 | `DATABASE_URL=... npm run db:migrate` | Builds or updates the online database. Without an address it only tries the steps on a throwaway one |
 | `npm run db:local -- sample` | Builds a throwaway database of made-up records in `web/.local/`. Use `trial` for the private real ones |
+| `npm run db:online` | The owner runs this once, to fill a new Neon database with the trial records and connect the website |
 | `npm run build && npm run test:site` | Builds the site, then visits it as a stranger and as the owner. It opens every page in Chrome at three sizes and checks accessibility and each special state |
 
 GitHub runs the same checks, plus the secrets scan, on every upload (`.github/workflows/checks.yml`).

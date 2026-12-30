@@ -13,6 +13,7 @@
     "test": "node --test 'tests/*.test.ts'",
     "db:migrate": "node db/migrate.ts",
     "db:local": "node db/local.ts",
+    "db:online": "node db/online.ts",
     "test:site": "node --test 'tests/*.site.ts'"
   },
   "dependencies": {

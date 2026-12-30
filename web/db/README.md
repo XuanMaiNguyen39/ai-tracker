@@ -6,6 +6,7 @@
 - `sample.ts`: made-up data for the tests. For throwaway databases only.
 - `trial.ts`: loads the real trial records from `private/trial.json`, which is not in Git.
 - `local.ts`: builds a throwaway database on this Mac from either one.
+- `online.ts`: the owner runs it once to fill a new Neon database and connect the website. It asks for the address with typing hidden.
 
 | Role | Can |
 |---|---|
