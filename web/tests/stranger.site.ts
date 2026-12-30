@@ -40,9 +40,9 @@ test("a stranger is sent to the sign-in page from everywhere", async () => {
       const answer = await visit(path, { headers });
       const label = `${path} ${JSON.stringify(headers)}`;
       assert.equal(answer.status, 303, label);
-      // Next.js names the target in its own header when a script asks for page data.
-      const target = answer.headers.get("location") ?? answer.headers.get("x-nextjs-redirect") ?? "";
-      assert.equal(new URL(target, BASE).pathname, "/sign-in", label);
+      // For page-data addresses, Next.js names the sign-in page's data in a header of its own.
+      if (path === "/_next/data/x.json") assert.equal(answer.headers.get("x-nextjs-redirect"), "/_next/data/x/sign-in.json", label);
+      else assert.equal(new URL(answer.headers.get("location") ?? "", BASE).pathname, "/sign-in", label);
       assert.doesNotMatch(await answer.text(), /signed in/, label);
     }
   }
