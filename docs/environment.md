@@ -8,10 +8,12 @@
 | `ant` and `uv` on this Mac | Installed (2.24.0 and 0.14.0) |
 | Agent files | Written and checked against Anthropic's published file format |
 | Console workspace and sign-in | Waiting for the owner |
-| Agents and cloud environment | Not created yet |
+| Agents and cloud environment | Not created. These agent files predate the approved design and are replaced in package 4, so don't run `sync` yet |
 | Tests that use the agents | Not run yet, so nothing below is proven end to end |
 | Schedule | Not created. The schedule test creates it and pauses it straight away |
-| GitHub | Left for later. Changes are tracked with Git on this Mac only |
+| GitHub | Private repository planned, waiting for the owner. Until then, changes are tracked on this Mac only |
+| Website tools (Node.js) | Not installed. Waiting for the owner's yes |
+| Secrets scan before each commit | Working. Turn it on in a new copy with `git config core.hooksPath .githooks` |
 
 ## What each tool does
 - **Claude Code** is where the project is built and changed.
@@ -54,7 +56,7 @@ Results land in `runs/`, one folder per run: `report.md`, `evidence-log.csv` and
 - **Stored data:** Anthropic keeps run transcripts until they are deleted. Don't put confidential material in requests.
 
 ## Still open
-Research topics, sources, time period, output format, the real run budget, a real schedule, and whether the code goes on GitHub.
+See `docs/runbooks/package-0-owner-setup.md`.
 
 ## Remove everything
 1. `uv run research.py cleanup --all --yes` permanently archives the agents, environment and schedule, and deletes the test runs and files. It does not delete real research runs. Delete those in the Console.

@@ -8,3 +8,5 @@ __pycache__/
 # Research outputs and spending records stay on this computer
 runs/
 .state/
+# Names that must never be committed, one per line (see scripts/scan.py)
+.confidential-names
