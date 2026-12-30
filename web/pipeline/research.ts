@@ -17,9 +17,11 @@ const AT_ONCE = 4;
 /** The share of the money kept back at each step for the steps after it. Checking and writing must never go without. */
 const LEAVE = { sort: 0.6, extract: 0.45, match: 0.35, score: 0.2, write: 0 };
 type Step = keyof typeof LEAVE;
+/** When the run stops before scoring, only checking comes after reading. */
+const LEAVE_PAUSED: typeof LEAVE = { sort: 0.5, extract: 0.25, match: 0, score: 0, write: 0 };
 
-export type Setup = { platform: Platform; today: string; /** Where texts are kept, outside Git. */ folder: string; say?: (line: string) => void } & Pick<Partial<Run>, "wait" | "everyMs">;
-export type Summary = { runs: string[]; read: number; unread: number; headlines: number; found: number; onDesk: number; scored: number; live: string[]; held: string[]; findings: number; advice: number; ideas: number; skills: number; topics: number; cents: number; limitCents: number; ranShort: boolean };
+export type Setup = { platform: Platform; today: string; /** Where texts are kept, outside Git. */ folder: string; say?: (line: string) => void; /** The most this start may spend, if less than the runs' own limits. */ mostCents?: number; /** False stops before scoring, so people can score first without seeing the agents' answer. */ scores?: boolean } & Pick<Partial<Run>, "wait" | "everyMs">;
+export type Summary = { runs: string[]; read: number; unread: number; headlines: number; found: number; onDesk: number; scored: number; live: string[]; held: string[]; findings: number; advice: number; ideas: number; skills: number; topics: number; cents: number; limitCents: number; ranShort: boolean; /** Stopped before scoring, on purpose. */ paused: boolean };
 
 type Row = Record<string, any>;
 type DocRow = { id: number; run_id: string; source_id: string; source: string; title: string; url: string; published: string | null; fingerprint: string; start_up: boolean; is_new: boolean };
@@ -92,15 +94,24 @@ class Research {
 
   async go(): Promise<Summary> {
     await this.#settleSessions();
-    this.#purse = new Purse(await allowance(this.db, this.runs));
+    this.#purse = new Purse(Math.min(await allowance(this.db, this.runs), this.setup.mostCents ?? Infinity));
     const { rows: [version] } = await this.db.query<any>("select id, weights, limits, level_wording from tracker.scoring_version where active_from <= $1 order by active_from desc, id desc limit 1", [this.setup.today]);
     this.#version = version;
 
     const docs = await this.#once("documents", async () => (await waiting(this.db, this.runs, this.month)).map((d) => d.id)) as number[];
     const { chosen, headlines, topics } = await this.#sort(docs);
     const { read, onDesk } = await this.#extract(chosen, topics);
+    if (this.setup.scores === false) return this.#pause({ read, onDesk, headlines, unread: chosen.length - read });
     const scored = await this.#score();
     return this.#write(scored, { read, onDesk, headlines, unread: chosen.length - read });
+  }
+
+  /** New developments are already listed as "Not scored yet". The same command goes on from here later. */
+  async #pause(counts: Pick<Summary, "read" | "onDesk" | "headlines" | "unread">): Promise<Summary> {
+    await this.db.query("update tracker.run set state = 'waiting', step = 'New developments are listed. Waiting for people to score before the agents do' where id = any($1)", [this.runs]);
+    const { rows: [n] } = await this.db.query<{ found: number; cents: number; cap: number }>(
+      `select (select count(*) from tracker.item where run_id = any($1))::int as found, (select coalesce(sum(cost_cents), 0) from tracker.agent_session where run_id = any($1))::float as cents, (select sum(cap_cents) from tracker.run where id = any($1))::float as cap`, [this.runs]);
+    return { runs: this.runs, ...counts, found: n!.found, scored: 0, live: [], held: [], findings: 0, advice: 0, ideas: 0, skills: 0, topics: 0, cents: n!.cents, limitCents: n!.cap, ranShort: this.#short, paused: true };
   }
 
   // Shared tools ---------------------------------------------------------------------------------------------------
@@ -142,7 +153,7 @@ class Research {
     } };
     for (let attempt = 1; ; attempt++) {
       try {
-        const outcome = await this.#purse.use(limitCents, () => runJob(noted, job, { limitCents, ...(wait && { wait }), ...(everyMs !== undefined && { everyMs }) }), LEAVE[step] * this.#purse.limitCents);
+        const outcome = await this.#purse.use(limitCents, () => runJob(noted, job, { limitCents, ...(wait && { wait }), ...(everyMs !== undefined && { everyMs }) }), (this.setup.scores === false ? LEAVE_PAUSED : LEAVE)[step] * this.#purse.limitCents);
         if (!outcome) return SHORT;
         await this.#closeSession(outcome.session, outcome.cents, outcome.state);
         if (attempt === 2 || outcome.value !== null || outcome.state === "limit" || outcome.state === "dropped") return outcome;
@@ -489,7 +500,7 @@ class Research {
       [this.runs, this.#short ? "Published. The spending limit left some work undone" : "Published"]);
     const summary: Summary = {
       runs: this.runs, ...p.counts, found: (await db.query("select id from tracker.item where run_id = any($1)", [this.runs])).rows.length, scored: p.scored.length, live: [...p.texts.keys()].sort(), held: [...new Set(p.held)].sort(),
-      findings: found.length, advice: p.advice.length, ideas: p.ideas.length, skills: p.skills.length, topics: p.readings.length, cents: spent!.cents, limitCents: spent!.cap, ranShort: this.#short,
+      findings: found.length, advice: p.advice.length, ideas: p.ideas.length, skills: p.skills.length, topics: p.readings.length, cents: spent!.cents, limitCents: spent!.cap, ranShort: this.#short, paused: false,
     };
     await db.query("insert into tracker.work (run_id, key, result) values ($1, 'summary', $2)", [this.lead, JSON.stringify(summary)]);
     return summary;

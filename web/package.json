@@ -16,6 +16,7 @@
     "db:online": "node --env-file-if-exists=.env.local db/online.ts",
     "test:site": "node --test 'tests/*.site.ts'",
     "collect": "node --env-file-if-exists=.env.local collector/collect.ts",
+    "research": "node --env-file-if-exists=.env.local pipeline/run.ts",
     "agents:tools": "node agents/tools.ts",
     "agents:test": "node evals/calibrate.ts"
   },

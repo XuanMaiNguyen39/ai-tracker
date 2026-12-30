@@ -6,7 +6,8 @@
 |---|---|
 | Claude Code project | Ready |
 | `ant` and `uv` on this Mac | Installed (2.24.0 and 0.14.0) |
-| Agent files | Six agents, version 1 (package 4). Results in `docs/agents/` |
+| Agent files | Six agents, version 1 (package 4, handed over 31 December 2026). Results in `docs/agents/` |
+| Monthly run | Built and tested with pretend agents (package 5, in progress). See `docs/runbooks/package-5-monthly-run.md` |
 | Console sign-in | Working, in the "Default" workspace by the owner's choice |
 | Agents and cloud environments | Created on 30 December 2026. Their ids are in `claude-lock.json`, on this Mac only |
 | Release gates | All that can run have passed, for $1.05. One is open: it needs 30 items scored by people |

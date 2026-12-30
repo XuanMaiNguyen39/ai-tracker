@@ -12,7 +12,8 @@ create view desk.items as
             from evidence e join source p on p.id = e.source_id where e.item_id = i.id and e.check_result = 'passed'
               and not exists (select from evidence later where later.id = e.id and later.revision > e.revision)) as evidence
   from item i left join score s on s.id = i.current_score_id
-  where i.review_state = 'not_yet_reviewed' and i.merged_into is null and i.status in ('candidate', 'listed', 'provisional', 'live');
+  where i.review_state = 'not_yet_reviewed' and i.merged_into is null and i.status in ('candidate', 'listed', 'provisional', 'live')
+    and i.whats_new is not null; -- a link nobody has read yet has nothing to decide on
 
 create view desk.texts as
   select 'advice' as kind, a.id, a.issue_id::text as month, a.reader::text as heading, a.body as words from reader_advice a where a.live_at is not null and a.replaced_at is null and a.review_state = 'not_yet_reviewed'

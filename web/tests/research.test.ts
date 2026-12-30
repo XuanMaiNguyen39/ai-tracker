@@ -13,6 +13,7 @@ import { connect } from "../db/connect.ts";
 import { add } from "../db/fill.ts";
 import { migrate, type Db } from "../db/migrate.ts";
 import { research, sentences, type Setup } from "../pipeline/research.ts";
+import { peoplePassed } from "../pipeline/run.ts";
 import { QUESTIONS } from "../src/lib/scoring.ts";
 import { pretend } from "./pretend.ts";
 
@@ -221,6 +222,38 @@ test("at the limit no new session starts, and what was not done is said", async 
   assert.ok(s.ranShort && s.cents <= 60);
   assert.equal((await all("select step from tracker.run limit 1"))[0].step, "Published. The spending limit left some work undone");
   assert.ok((await count("document where carried_to = '2027-02-01'")) > 0, "unread documents wait for next month");
+});
+
+test("it can stop before scoring, and go on later without paying for the first half again", async () => {
+  const platform = pretend(brain());
+  const start = (scores: boolean) => withRole(db, "pipeline", () => research(db, MONTH, { ...setup(platform), scores }));
+  const first = await start(false);
+  assert.deepEqual([first.paused, first.found, first.live.length], [true, 4, 0]);
+  assert.equal(await count("score"), 0);
+  assert.equal((await named("Gold")).status, "listed");
+  const paid = platform.started.length;
+  assert.equal((await start(false)).found, 4);
+  assert.equal(platform.started.length, paid, "starting again costs nothing");
+  const second = await start(true);
+  assert.deepEqual([second.paused, second.live.length], [false, 2]);
+  assert.ok(!platform.started.slice(paid).some((x) => ["sorter", "extractor"].includes(x.job.agent)));
+});
+
+test("scoring stays off until the newest comparison with people has passed", () => {
+  const at = pathToFileURL(`${folder}/results/`);
+  assert.equal(peoplePassed(at), false);
+  mkdirSync(at);
+  const save = (name: string, gates: object[]) => writeFileSync(new URL(name, at), JSON.stringify({ gates }));
+  save("2027-01-01.json", [{ name: "people", passed: true }]);
+  save("2027-01-02.json", [{ name: "claims", passed: true }]);
+  assert.equal(peoplePassed(at), true);
+  save("2027-01-03.json", [{ name: "people", passed: false }]);
+  assert.equal(peoplePassed(at), false);
+});
+
+test("a start can be given a smaller limit", async () => {
+  const s = await withRole(db, "pipeline", () => research(db, MONTH, { ...setup(pretend(brain())), mostCents: 50 }));
+  assert.ok(s.ranShort && s.cents <= 50);
 });
 
 test("sentences are split without breaking figures", () => {

@@ -12,7 +12,7 @@ import { loadSample } from "../db/sample.ts";
 import { createSession, readSettings } from "../src/lib/identity.ts";
 
 const env = { VERCEL_APP_CLIENT_ID: "cl_test", OWNER_VERCEL_ID: "owner", SESSION_SECRET: "s".repeat(32), DATABASE_URL: "", NEXT_TELEMETRY_DISABLED: "1" };
-const PORTS = { sample: 3471, stopped: 3472, empty: 3473, none: 3474 };
+const PORTS = { sample: 3471, stopped: 3472, empty: 3473, none: 3474, desk: 3475 };
 type Site = keyof typeof PORTS;
 const LAPTOP = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 844 };
@@ -36,8 +36,15 @@ async function stopped(db: Db) {
   await db.exec("commit");
 }
 
+/** The sample, with one development the checker held back. This site is the one whose records the tests change. */
+async function held(db: Db) {
+  await loadSample(db);
+  await db.query("update tracker.item set status = 'candidate', owner_note = 'The checker questioned: the title' where id = (select min(id) from tracker.item where status = 'listed')");
+  await db.query("update tracker.run set state = 'finished' where covers_month = (select max(month) from tracker.issue)");
+}
+
 before(async () => {
-  const fill: Record<Site, ((db: Db) => Promise<void>) | null> = { sample: loadSample, stopped, empty: async () => {}, none: null };
+  const fill: Record<Site, ((db: Db) => Promise<void>) | null> = { sample: loadSample, stopped, empty: async () => {}, none: null, desk: held };
   await Promise.all(Object.entries(fill).map(async ([name, load]) => {
     const folder = `.local/test-${name}`;
     rmSync(folder, { recursive: true, force: true });
@@ -63,10 +70,13 @@ after(async () => {
 });
 
 async function open(path: string, { site = "sample" as Site, view = LAPTOP, scripts = true } = {}): Promise<Page> {
-  const context = await browser.newContext({ viewport: view, extraHTTPHeaders: { cookie }, javaScriptEnabled: scripts });
+  const context = await browser.newContext({ viewport: view, javaScriptEnabled: scripts });
+  // A real cookie, so it also travels when a form's answer sends the browser on.
+  await context.addCookies([{ name: cookie.split("=")[0]!, value: cookie.slice(cookie.indexOf("=") + 1), domain: "localhost", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
-  await page.goto(`http://localhost:${PORTS[site]}${path}`, { waitUntil: "networkidle" });
+  const answer = await page.goto(`http://localhost:${PORTS[site]}${path}`, { waitUntil: "networkidle" });
+  assert.ok(answer!.status() < 500 || site === "none", `${path} failed with ${answer!.status()}`); // a broken page can look tidy
   return page;
 }
 const words = async (page: Page) => (await page.locator("body").innerText()).replace(/\s+/g, " ");
@@ -185,6 +195,63 @@ for (const [name, path, site, expected] of STATES) {
     }
   });
 }
+
+test("the owner accepts, lowers and rejects, and each choice shows at once", async () => {
+  const page = await open("/desk", { site: "desk" });
+  const group = (name: RegExp) => page.locator("details.group", { has: page.locator(":scope > summary", { hasText: name }) });
+  const number = async (name: RegExp) => ((await group(name).count()) ? Number((await group(name).locator(":scope > summary").innerText()).match(/\((\d+)\)/)![1]) : 0);
+  assert.equal(await number(/Held back/), 1);
+  assert.match(await group(/Held back/).innerText(), /The checker questioned: the title/);
+  await group(/Held back/).getByRole("button", { name: /^Accept/ }).click();
+  await page.getByText("Accepted.", { exact: true }).waitFor();
+  assert.equal(await number(/Held back/), 0);
+
+  const before = await number(/^Scored/);
+  const entry = () => group(/^Scored/).locator("li", { hasText: "Promising" }).first();
+  const title = await entry().getByRole("heading").innerText();
+  await entry().getByText(/^Lower or reject/).click();
+  await entry().getByRole("button", { name: "Lower" }).click();
+  assert.match(page.url(), /done=accepted/, "without a reason the browser does not send it");
+  await entry().getByLabel("Your reason").fill("The sample is small");
+  await entry().getByLabel("Lower to").selectOption("Watch");
+  await entry().getByRole("button", { name: "Lower" }).click();
+  await page.getByText(/^Lowered\./).waitFor();
+  assert.equal(await number(/^Scored/), before - 1);
+  assert.ok(!(await group(/^Scored/).innerText()).includes(title));
+
+  const next = () => group(/^Scored/).locator("li").first();
+  const gone = await next().getByRole("heading").innerText();
+  await next().locator(".decide summary").click();
+  await next().getByLabel("Your reason").fill("Not new");
+  await next().getByRole("button", { name: "Reject" }).click();
+  await page.getByText(/^Rejected\./).waitFor();
+  await done(page);
+  const reader = await open(`/search?q=${encodeURIComponent(gone)}`, { site: "desk" });
+  assert.match(await words(reader), /No items match/);
+  await done(reader);
+});
+
+test("a stranger cannot reach the desk's actions", async () => {
+  const page = await open("/desk", { site: "desk" });
+  const name = await page.locator("form.why input[name^='$ACTION_ID']").first().getAttribute("name");
+  await done(page);
+  const body = new FormData();
+  for (const [key, value] of [[name!, ""], ["month", "2026-12-01"], ["sure", "yes"]] as const) body.set(key, value);
+  const answer = await fetch(`http://localhost:${PORTS.desk}/desk`, { method: "POST", body, redirect: "manual" });
+  assert.equal(answer.status, 303);
+  assert.match(answer.headers.get("location")!, /\/sign-in$/);
+});
+
+test("the desk works without browser code, and finishing a month needs a tick and locks it", async () => {
+  const page = await open("/desk", { site: "desk", scripts: false });
+  await page.getByRole("checkbox").evaluate((box: HTMLInputElement) => { box.required = false; });
+  await page.getByRole("button", { name: "Finish the month" }).click();
+  assert.match(await words(page), /Tick the box to confirm first/);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Finish the month" }).click();
+  assert.match(await words(page), /The month is finished and locked\..*This month is finished\./);
+  await done(page);
+});
 
 test("addresses that do not exist say so", async () => {
   for (const path of ["/?issue=1999-01", "/items/ITEM-9999", "/items/x'--", "/nope"]) {
