@@ -1,0 +1,9 @@
+name: ai-tracker-closed
+description: For the five agents without internet. Nothing is reachable.
+config:
+  type: cloud
+  networking:
+    type: limited
+    allowed_hosts: []
+    allow_package_managers: false
+    allow_mcp_servers: false

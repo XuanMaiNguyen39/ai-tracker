@@ -7,9 +7,10 @@ Build from the architecture linked in `docs/product/README.md`, one package at a
 The owner is not a full-time engineer. Explain tools in plain words.
 
 ## Where things are
-- `settings.yaml`: models, allowed websites, brief slots, spending caps. Change settings here.
-- `prompts/`: each agent's instructions, and the grader's rubric.
-- `generated/`: built from the two above by `research.py`. Never edit it by hand.
+- `settings.yaml`: each agent's model, effort and spending limits, and the sites the Scout never searches. Change settings here.
+- `prompts/`: each agent's instructions. `prompts/retired/` and `tests/retired/` hold the first set, no longer used.
+- `generated/`: built from the two above by `research.py render`, and from `web/agents/submissions.ts` by `npm run agents:tools`. Never edit it by hand.
+- `web/agents/`: the tasks agents get, the checks on what they send, and the session runner. `web/evals/`: the practice cases and release gates.
 - `research.py`: every command. Run `uv run research.py --help`.
 - `tests/`: inputs for the setup tests. The mistakes in them are deliberate.
 - `runs/`, `.state/`: results and spending records. Not tracked by Git.
@@ -21,7 +22,7 @@ The owner is not a full-time engineer. Explain tools in plain words.
 - Ask before anything that spends money, deletes, or pushes to GitHub. Ask before the first agent is created and before the 2026 baseline run.
 - Limits: $50 in a normal month, plus $60 once for the 2026 baseline.
 - Read a source automatically only in the lane the architecture gives it. Never automate McKinsey, Bain, PwC, KPMG, Gartner or the other vendors the owner reads, and never give an agent their report text.
-- The agents in `research.py` predate the approved agent design and are replaced in package 4. Don't create them in the Console before then.
+- Don't use an agent for real work until it passes the release gates (`npm run agents:test` in `web/`). Run them again after any change to a prompt, model, tool or level wording.
 - Keep each agent to the tools in `ROLES` in `research.py`. Agents that read the web must never hold credentials.
 - Never read, print or store API keys or sign-in files.
 - The GitHub repository is public, by the owner's choice (30 December 2026). Everything committed can be read by anyone: no organisation, client or confidential names, no mailbox or site address, and no text or notes from sources cleared only for private use.

@@ -8,6 +8,8 @@ __pycache__/
 # Research outputs and spending records stay on this computer
 runs/
 .state/
+# The agents' ids in the owner's Console account
+claude-lock.json
 # Names that must never be committed, one per line (see scripts/scan.py)
 .confidential-names
 

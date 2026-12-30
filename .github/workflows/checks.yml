@@ -18,6 +18,8 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest tests/test_scan.py
+      # The agent files must match the settings and instructions they are made from.
+      - run: pipx run uv==0.14.0 run research.py render --check
       # The names list is confidential, so it is a GitHub secret and not a file in Git.
       - run: |
           printf '%s\n' "$NAMES" > .confidential-names

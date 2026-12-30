@@ -1,0 +1,7 @@
+name: ai-tracker-search
+description: For the Scout only. Open, because search needs it, and safe because its
+  other tools are off.
+config:
+  type: cloud
+  networking:
+    type: unrestricted

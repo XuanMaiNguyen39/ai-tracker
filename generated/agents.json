@@ -1,0 +1,32 @@
+{
+ "sorter": {
+  "model": "claude-haiku-5-5",
+  "limit_cents": 10,
+  "test_cents": 5
+ },
+ "extractor": {
+  "model": "claude-sonnet-5-6",
+  "limit_cents": 30,
+  "test_cents": 10
+ },
+ "verifier": {
+  "model": "claude-sonnet-5-6",
+  "limit_cents": 30,
+  "test_cents": 10
+ },
+ "scorer": {
+  "model": "claude-opus-5-6",
+  "limit_cents": 50,
+  "test_cents": 25
+ },
+ "writer": {
+  "model": "claude-opus-5-6",
+  "limit_cents": 100,
+  "test_cents": 50
+ },
+ "scout": {
+  "model": "claude-haiku-5-5",
+  "limit_cents": 15,
+  "test_cents": 15
+ }
+}

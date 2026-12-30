@@ -1,44 +1,34 @@
 # The one file to edit when you want to change how the research agents behave.
-# After a change, run: uv run research.py sync
+# After a change, run: uv run research.py render
 
 project: ai-tracker
 
-# Which Claude model each agent uses, and how hard it thinks (low, medium, high, xhigh, max).
-models:
-  lead:        {id: claude-opus-5-6, effort: medium}
-  researcher:  {id: claude-sonnet-5-6, effort: medium}
-  verifier:    {id: claude-sonnet-5-6, effort: medium}
-  synthesiser: {id: claude-opus-5-6, effort: medium}
-  tester:      {id: claude-haiku-5-5, effort: low}   # small helper used only for setup tests
+# Which Claude model each agent uses, how hard it thinks (low, medium, high, xhigh, max), and the most one session may cost.
+# "test" is the smaller limit used for the practice cases. Amounts are in US cents.
+agents:
+  sorter:    {model: claude-haiku-5-5,  effort: low,    limit: 10,  test: 5}
+  extractor: {model: claude-sonnet-5-6, effort: medium, limit: 30,  test: 10}
+  verifier:  {model: claude-sonnet-5-6, effort: medium, limit: 30,  test: 10}
+  scorer:    {model: claude-opus-5-6,   effort: high,   limit: 50,  test: 25}
+  writer:    {model: claude-opus-5-6,   effort: medium, limit: 100, test: 50}
+  scout:     {model: claude-haiku-5-5,  effort: medium, limit: 15,  test: 15}
 
-# Websites the agents may search and read. Nothing else is reachable.
-# This is a test list. The product brief decides the real one.
-allowed_hosts:
-  - nasa.gov
-  - "*.nasa.gov"
-  - www.esa.int
-
-# Slots the product brief will fill. They are copied into every agent's instructions.
-brief:
-  topic: "Not set. Take it from the request."
-  sources: "Not set. Prefer primary and official sources."
-  time_period: "Not set. Take it from the request."
-  output_format: "Not set. Use a short Markdown report."
-
-# Spending caps in US cents. A run pauses at its cap and can end slightly over it.
-budgets:
-  run: 500            # each real research run
-  tests_total: 500    # all setup tests together
-  tests:
-    smoke: 10
-    full: 275
-    verifier: 50
-    grader: 50
-    schedule: 15
-
-grader_max_iterations: 2
-
-# Created, then paused straight away. Nothing runs by itself while it is paused.
-schedule:
-  cron: "0 9 * * 1"   # Mondays at 09:00
-  timezone: UTC
+# The Scout's searches never return anything from these sites. Only the owner reads them.
+# At most 64. The other five agents have no internet at all.
+never_search:
+  - mckinsey.com
+  - bain.com
+  - pwc.com
+  - strategyand.pwc.com
+  - kpmg.com
+  - kpmg.us
+  - home.kpmg
+  - gartner.com
+  - openai.com
+  - salesforce.com
+  - mistral.ai
+  - x.ai
+  - ycombinator.com
+  - carta.com
+  - forbes.com
+  - openrouter.ai

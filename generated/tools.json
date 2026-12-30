@@ -1,0 +1,1294 @@
+{
+ "sorter": [
+  {
+   "type": "custom",
+   "name": "submit_sorting",
+   "description": "Send one row for every title in the task. Code checks it and replies with any errors, which you can correct once.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "rows": {
+      "maxItems": 25,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 20
+        },
+        "keep": {
+         "type": "boolean"
+        },
+        "topic": {
+         "anyOf": [
+          {
+           "type": "string",
+           "enum": [
+            "enterprise_value",
+            "models_agents",
+            "customer_crm",
+            "software_it",
+            "data_cloud_cost",
+            "trust_regulation",
+            "skills_careers"
+           ]
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "relevance": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 3
+        },
+        "start_up": {
+         "type": "boolean"
+        },
+        "reason": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200
+        }
+       },
+       "required": [
+        "id",
+        "keep",
+        "topic",
+        "relevance",
+        "start_up",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "rows"
+    ],
+    "additionalProperties": false
+   },
+   "permission_policy": {
+    "type": "always_allow"
+   }
+  }
+ ],
+ "extractor": [
+  {
+   "type": "custom",
+   "name": "submit_document",
+   "description": "Send everything found in the document, or say why nothing in it is useful. Code checks it and replies with any errors, which you can correct once.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "listing": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "short_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+         },
+         "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 90
+         },
+         "event_date": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+         },
+         "organisation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+         },
+         "topic": {
+          "type": "string",
+          "enum": [
+           "enterprise_value",
+           "models_agents",
+           "customer_crm",
+           "software_it",
+           "data_cloud_cost",
+           "trust_regulation",
+           "skills_careers"
+          ]
+         },
+         "whats_new": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200
+         },
+         "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+         },
+         "action_reader": {
+          "type": "string",
+          "enum": [
+           "consultant",
+           "engineer",
+           "student"
+          ]
+         },
+         "start_up": {
+          "type": "boolean"
+         },
+         "capability_marker": {
+          "type": "string",
+          "enum": [
+           "none",
+           "incremental",
+           "material",
+           "breakthrough"
+          ]
+         }
+        },
+        "required": [
+         "short_name",
+         "title",
+         "event_date",
+         "organisation",
+         "topic",
+         "whats_new",
+         "action",
+         "action_reader",
+         "start_up",
+         "capability_marker"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "evidence": {
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "finding": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 400
+        },
+        "figure": {
+         "anyOf": [
+          {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "unit": {
+         "anyOf": [
+          {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "sample": {
+         "anyOf": [
+          {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 200
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "period": {
+         "anyOf": [
+          {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 100
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "supporting_passage": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300
+        },
+        "published": {
+         "type": "string",
+         "format": "date",
+         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        },
+        "kind": {
+         "type": "string",
+         "enum": [
+          "vendor_claim",
+          "release",
+          "survey",
+          "platform_data",
+          "company_result",
+          "study",
+          "filing",
+          "law",
+          "funding"
+         ]
+        },
+        "direction": {
+         "type": "string",
+         "enum": [
+          "supports",
+          "contradicts"
+         ]
+        },
+        "suggested_item": {
+         "anyOf": [
+          {
+           "type": "string",
+           "pattern": "^ITEM-\\d{4,}$"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        }
+       },
+       "required": [
+        "finding",
+        "figure",
+        "unit",
+        "sample",
+        "period",
+        "supporting_passage",
+        "published",
+        "kind",
+        "direction",
+        "suggested_item"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "report_findings": {
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "figure": {
+         "anyOf": [
+          {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "unit": {
+         "anyOf": [
+          {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "finding": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 400
+        },
+        "meaning": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 400
+        },
+        "firm": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 100
+        },
+        "published": {
+         "type": "string",
+         "format": "date",
+         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        },
+        "sample": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200
+        },
+        "supporting_passage": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300
+        },
+        "about_itself": {
+         "type": "boolean"
+        },
+        "data_covered": {
+         "anyOf": [
+          {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 300
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "publisher_interest": {
+         "anyOf": [
+          {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 300
+          },
+          {
+           "type": "null"
+          }
+         ]
+        }
+       },
+       "required": [
+        "figure",
+        "unit",
+        "finding",
+        "meaning",
+        "firm",
+        "published",
+        "sample",
+        "supporting_passage",
+        "about_itself",
+        "data_covered",
+        "publisher_interest"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "links": {
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "format": "uri"
+      }
+     },
+     "nothing_useful": {
+      "anyOf": [
+       {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "listing",
+     "evidence",
+     "report_findings",
+     "links",
+     "nothing_useful"
+    ],
+    "additionalProperties": false
+   },
+   "permission_policy": {
+    "type": "always_allow"
+   }
+  }
+ ],
+ "verifier": [
+  {
+   "type": "custom",
+   "name": "submit_match",
+   "description": "For a matching task: say which tracked item the new finding belongs to, and what is wrong with its draft listing. Code checks it and replies with any errors, which you can correct once.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "item": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^ITEM-\\d{4,}$"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "same_announcement": {
+      "type": "boolean"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+     },
+     "listing_problems": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "field": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 40
+        },
+        "problem": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300
+        }
+       },
+       "required": [
+        "field",
+        "problem"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "item",
+     "same_announcement",
+     "reason",
+     "listing_problems"
+    ],
+    "additionalProperties": false
+   },
+   "permission_policy": {
+    "type": "always_allow"
+   }
+  },
+  {
+   "type": "custom",
+   "name": "submit_claims",
+   "description": "For a claims task: send one verdict for every numbered sentence. Code checks it and replies with any errors, which you can correct once.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "claims": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "sentence": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 9007199254740991
+        },
+        "verdict": {
+         "type": "string",
+         "enum": [
+          "supported",
+          "not_supported"
+         ]
+        },
+        "evidence": {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+         }
+        },
+        "reason": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300
+        }
+       },
+       "required": [
+        "sentence",
+        "verdict",
+        "evidence",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "claims"
+    ],
+    "additionalProperties": false
+   },
+   "permission_policy": {
+    "type": "always_allow"
+   }
+  },
+  {
+   "type": "custom",
+   "name": "submit_quality",
+   "description": "For a quality task: answer the four questions about a report. Code checks it and replies with any errors, which you can correct once.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "own_evidence": {
+      "type": "object",
+      "properties": {
+       "passes": {
+        "type": "boolean"
+       },
+       "reason": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+       }
+      },
+      "required": [
+       "passes",
+       "reason"
+      ],
+      "additionalProperties": false
+     },
+     "stated_method": {
+      "type": "object",
+      "properties": {
+       "passes": {
+        "type": "boolean"
+       },
+       "reason": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+       }
+      },
+      "required": [
+       "passes",
+       "reason"
+      ],
+      "additionalProperties": false
+     },
+     "right_to_know": {
+      "type": "object",
+      "properties": {
+       "passes": {
+        "type": "boolean"
+       },
+       "reason": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+       }
+      },
+      "required": [
+       "passes",
+       "reason"
+      ],
+      "additionalProperties": false
+     },
+     "recent_and_open": {
+      "type": "object",
+      "properties": {
+       "passes": {
+        "type": "boolean"
+       },
+       "reason": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+       }
+      },
+      "required": [
+       "passes",
+       "reason"
+      ],
+      "additionalProperties": false
+     },
+     "sample": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "publisher_interest": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+     }
+    },
+    "required": [
+     "own_evidence",
+     "stated_method",
+     "right_to_know",
+     "recent_and_open",
+     "sample",
+     "publisher_interest"
+    ],
+    "additionalProperties": false
+   },
+   "permission_policy": {
+    "type": "always_allow"
+   }
+  },
+  {
+   "type": "custom",
+   "name": "submit_terms",
+   "description": "For a terms task: say whether the publisher's terms allow machine reading, with the clause. Code checks it and replies with any errors, which you can correct once.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "result": {
+      "type": "string",
+      "enum": [
+       "allowed",
+       "unclear",
+       "barred"
+      ]
+     },
+     "clause": {
+      "anyOf": [
+       {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 600
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+     }
+    },
+    "required": [
+     "result",
+     "clause",
+     "reason"
+    ],
+    "additionalProperties": false
+   },
+   "permission_policy": {
+    "type": "always_allow"
+   }
+  }
+ ],
+ "scorer": [
+  {
+   "type": "custom",
+   "name": "submit_score",
+   "description": "Send a level, a reason and the evidence ids for each of the five questions. Code checks it and replies with any errors, which you can correct once.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "result": {
+      "type": "object",
+      "properties": {
+       "level": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 4
+       },
+       "reason": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+       },
+       "evidence": {
+        "minItems": 1,
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^E-\\d{4,}$"
+        }
+       },
+       "not_enough_evidence": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "level",
+       "reason",
+       "evidence",
+       "not_enough_evidence"
+      ],
+      "additionalProperties": false
+     },
+     "proof": {
+      "type": "object",
+      "properties": {
+       "level": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 4
+       },
+       "reason": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+       },
+       "evidence": {
+        "minItems": 1,
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^E-\\d{4,}$"
+        }
+       },
+       "not_enough_evidence": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "level",
+       "reason",
+       "evidence",
+       "not_enough_evidence"
+      ],
+      "additionalProperties": false
+     },
+     "scale": {
+      "type": "object",
+      "properties": {
+       "level": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 4
+       },
+       "reason": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+       },
+       "evidence": {
+        "minItems": 1,
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^E-\\d{4,}$"
+        }
+       },
+       "not_enough_evidence": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "level",
+       "reason",
+       "evidence",
+       "not_enough_evidence"
+      ],
+      "additionalProperties": false
+     },
+     "durability": {
+      "type": "object",
+      "properties": {
+       "level": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 4
+       },
+       "reason": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+       },
+       "evidence": {
+        "minItems": 1,
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^E-\\d{4,}$"
+        }
+       },
+       "not_enough_evidence": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "level",
+       "reason",
+       "evidence",
+       "not_enough_evidence"
+      ],
+      "additionalProperties": false
+     },
+     "repeatability": {
+      "type": "object",
+      "properties": {
+       "level": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 4
+       },
+       "reason": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+       },
+       "evidence": {
+        "minItems": 1,
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^E-\\d{4,}$"
+        }
+       },
+       "not_enough_evidence": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "level",
+       "reason",
+       "evidence",
+       "not_enough_evidence"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "required": [
+     "result",
+     "proof",
+     "scale",
+     "durability",
+     "repeatability"
+    ],
+    "additionalProperties": false
+   },
+   "permission_policy": {
+    "type": "always_allow"
+   }
+  }
+ ],
+ "writer": [
+  {
+   "type": "custom",
+   "name": "submit_topic",
+   "description": "For a topic task: send the texts for each item and the topic's reading. Code checks it and replies with any errors, which you can correct once.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "item": {
+         "type": "string",
+         "pattern": "^ITEM-\\d{4,}$"
+        },
+        "finding": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300
+        },
+        "headline": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 120
+        },
+        "what_happened": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 800
+        },
+        "why_it_matters": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 600
+        },
+        "action_consultant": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300
+        },
+        "action_engineer": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300
+        },
+        "action_student": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300
+        }
+       },
+       "required": [
+        "item",
+        "finding",
+        "headline",
+        "what_happened",
+        "why_it_matters",
+        "action_consultant",
+        "action_engineer",
+        "action_student"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "reading": {
+      "type": "object",
+      "properties": {
+       "nothing_new": {
+        "type": "boolean"
+       },
+       "where_it_stands": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 800
+       },
+       "missing_proof": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+       },
+       "basis": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^(ITEM|R)-\\d{4,}$"
+        }
+       }
+      },
+      "required": [
+       "nothing_new",
+       "where_it_stands",
+       "missing_proof",
+       "basis"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "required": [
+     "items",
+     "reading"
+    ],
+    "additionalProperties": false
+   },
+   "permission_policy": {
+    "type": "always_allow"
+   }
+  },
+  {
+   "type": "custom",
+   "name": "submit_advice",
+   "description": "For an advice task: send the advice for each reader. Code checks it and replies with any errors, which you can correct once.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "advice": {
+      "maxItems": 9,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "reader": {
+         "type": "string",
+         "enum": [
+          "consultant",
+          "engineer",
+          "student"
+         ]
+        },
+        "body": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 500
+        },
+        "basis": {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "pattern": "^(ITEM|R)-\\d{4,}$"
+         }
+        }
+       },
+       "required": [
+        "reader",
+        "body",
+        "basis"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "advice"
+    ],
+    "additionalProperties": false
+   },
+   "permission_policy": {
+    "type": "always_allow"
+   }
+  },
+  {
+   "type": "custom",
+   "name": "submit_ideas",
+   "description": "For an ideas task: send the ideas. Code checks it and replies with any errors, which you can correct once.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "ideas": {
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "type": "string",
+         "enum": [
+          "start_up",
+          "product",
+          "proposal"
+         ]
+        },
+        "field": {
+         "type": "string",
+         "enum": [
+          "our_domain",
+          "open_field"
+         ]
+        },
+        "title": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 90
+        },
+        "problem": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 400
+        },
+        "who_pays": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300
+        },
+        "why_now": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 400
+        },
+        "first_test": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300
+        },
+        "proves_it_wrong": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300
+        },
+        "basis": {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "pattern": "^(ITEM|R)-\\d{4,}$"
+         }
+        }
+       },
+       "required": [
+        "kind",
+        "field",
+        "title",
+        "problem",
+        "who_pays",
+        "why_now",
+        "first_test",
+        "proves_it_wrong",
+        "basis"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "ideas"
+    ],
+    "additionalProperties": false
+   },
+   "permission_policy": {
+    "type": "always_allow"
+   }
+  },
+  {
+   "type": "custom",
+   "name": "submit_skills",
+   "description": "For a skills task: send the skills. Code checks it and replies with any errors, which you can correct once.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "skills": {
+      "maxItems": 7,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "topic": {
+         "type": "string",
+         "enum": [
+          "enterprise_value",
+          "models_agents",
+          "customer_crm",
+          "software_it",
+          "data_cloud_cost",
+          "trust_regulation",
+          "skills_careers"
+         ]
+        },
+        "name": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 80
+        },
+        "what_was_found": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 400
+        },
+        "first_step": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300
+        },
+        "basis": {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "pattern": "^(ITEM|R)-\\d{4,}$"
+         }
+        }
+       },
+       "required": [
+        "topic",
+        "name",
+        "what_was_found",
+        "first_step",
+        "basis"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "skills"
+    ],
+    "additionalProperties": false
+   },
+   "permission_policy": {
+    "type": "always_allow"
+   }
+  }
+ ],
+ "scout": [
+  {
+   "type": "custom",
+   "name": "submit_leads",
+   "description": "Send the reports worth looking at. An empty list is a good answer. Code checks it and replies with any errors, which you can correct once.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "leads": {
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300
+        },
+        "publisher": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 100
+        },
+        "url": {
+         "type": "string",
+         "format": "uri"
+        },
+        "published": {
+         "anyOf": [
+          {
+           "type": "string",
+           "format": "date",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "topic": {
+         "anyOf": [
+          {
+           "type": "string",
+           "enum": [
+            "enterprise_value",
+            "models_agents",
+            "customer_crm",
+            "software_it",
+            "data_cloud_cost",
+            "trust_regulation",
+            "skills_careers"
+           ]
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "reason": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300
+        }
+       },
+       "required": [
+        "title",
+        "publisher",
+        "url",
+        "published",
+        "topic",
+        "reason"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "leads"
+    ],
+    "additionalProperties": false
+   },
+   "permission_policy": {
+    "type": "always_allow"
+   }
+  }
+ ]
+}
