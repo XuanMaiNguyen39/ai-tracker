@@ -14,9 +14,9 @@
 | GitHub | Public repository `ai-tracker`, by the owner's choice. Work is added, never deleted or force-pushed |
 | Node.js 26.15.1 and GitHub's `gh` 2.108.0 | Installed in `~/.local/opt`, linked from `~/.local/bin` |
 | Website (`web/`) | Online on Vercel's free plan with every address locked. The owner's sign-in works (package 0 accepted) |
-| Screens (`web/src/`) | All reading screens, search and a look-only owner's desk are built and tested on this Mac (package 2). The online site still shows the older placeholder |
+| Screens (`web/src/`) | All reading screens, search and a look-only owner's desk are built, tested and online behind the lock (package 2, waiting for the owner's acceptance) |
 | Neon's command-line tool 9.26.0 | Installed with `npm i -g neon`. Signed in through the browser, and linked to the trial project (`web/.neon`, not in Git). To undo: `neon profile remove DEFAULT`, then `npm rm -g neon` |
-| Database (`web/db/`) | Tables, rules, access roles and made-up sample data are written and tested. No online database exists yet: that needs a free Neon account |
+| Database (`web/db/`) | Tables, rules, access roles and made-up sample data are written and tested. The online trial database on Neon's free plan holds the private trial records |
 | Secrets scan before each commit | Working. Turn it on in a new copy with `git config core.hooksPath .githooks` |
 
 ## What each tool does
