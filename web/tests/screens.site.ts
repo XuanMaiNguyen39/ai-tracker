@@ -1,0 +1,195 @@
+/** Package 2's checks on the built site, in a real browser with made-up data: npm run build && npm run test:site */
+import assert from "node:assert/strict";
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdirSync, rmSync } from "node:fs";
+import { after, before, test } from "node:test";
+import { AxeBuilder } from "@axe-core/playwright";
+import { chromium, type Browser, type Page } from "playwright-core";
+import { connect } from "../db/connect.ts";
+import { add, addScore } from "../db/fill.ts";
+import { migrate, type Db } from "../db/migrate.ts";
+import { loadSample } from "../db/sample.ts";
+import { createSession, readSettings } from "../src/lib/identity.ts";
+
+const env = { VERCEL_APP_CLIENT_ID: "cl_test", OWNER_VERCEL_ID: "owner", SESSION_SECRET: "s".repeat(32), DATABASE_URL: "", NEXT_TELEMETRY_DISABLED: "1" };
+const PORTS = { sample: 3471, stopped: 3472, empty: 3473, none: 3474 };
+type Site = keyof typeof PORTS;
+const LAPTOP = { width: 1280, height: 800 };
+const PHONE = { width: 390, height: 844 };
+const SMALLEST = { width: 320, height: 640 };
+const PAGES = ["/", "/map", "/items/ITEM-0001", "/items/ITEM-0008", "/ideas", "/skills", "/search", "/search?q=nothing-like-this", "/desk", "/desk/sources"];
+
+const servers: ChildProcess[] = [];
+let browser: Browser;
+let cookie: string;
+
+/** The sample, then a run that stops and a month without Gold. */
+async function stopped(db: Db) {
+  await loadSample(db);
+  await db.exec("begin; set local search_path = tracker"); // a score and its evidence must arrive together
+  const run = await add(db, "run", { kind: "automatic", covers_month: "2027-01-01", started_on: "2027-01-05", started_at: "2027-01-05T00:00:00Z", cap_cents: 1600, cost_cents: 0, state: "stopped", step: "read the sources" });
+  const { rows } = await db.query("select i.id, s.id as score, e.id as evidence from item i join score s on s.id = i.current_score_id join evidence e on e.item_id = i.id where s.label = 'Gold'");
+  for (const gold of rows as any[]) {
+    const score = await addScore(db, { item: gold.id, run, levels: [1, 4, 3, 4, 3], evidence: [gold.evidence] });
+    await db.query("update item set current_score_id = $2 where id = $1", [gold.id, score]);
+  }
+  await db.exec("commit");
+}
+
+before(async () => {
+  const fill: Record<Site, ((db: Db) => Promise<void>) | null> = { sample: loadSample, stopped, empty: async () => {}, none: null };
+  await Promise.all(Object.entries(fill).map(async ([name, load]) => {
+    const folder = `.local/test-${name}`;
+    rmSync(folder, { recursive: true, force: true });
+    if (load) {
+      mkdirSync(folder, { recursive: true });
+      const { db, close } = await connect(undefined, folder);
+      await migrate(db);
+      await load(db);
+      await close();
+    }
+    servers.push(spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORTS[name as Site])], { env: { ...process.env, ...env, TRACKER_FOLDER: load ? folder : "" }, stdio: "ignore" }));
+  }));
+  cookie = `__Host-session=${await createSession(readSettings(env))}`;
+  for (const port of Object.values(PORTS)) for (let i = 0; !(await fetch(`http://localhost:${port}/sign-in`).catch(() => null)); i++) {
+    if (i > 80) throw new Error(`The site on port ${port} did not answer in time.`);
+    await new Promise((done) => setTimeout(done, 250));
+  }
+  browser = await chromium.launch({ channel: "chrome" });
+});
+after(async () => {
+  await browser?.close();
+  servers.forEach((s) => s.kill());
+});
+
+async function open(path: string, { site = "sample" as Site, view = LAPTOP, scripts = true } = {}): Promise<Page> {
+  const context = await browser.newContext({ viewport: view, extraHTTPHeaders: { cookie }, javaScriptEnabled: scripts });
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  await page.goto(`http://localhost:${PORTS[site]}${path}`, { waitUntil: "networkidle" });
+  return page;
+}
+const words = async (page: Page) => (await page.locator("body").innerText()).replace(/\s+/g, " ");
+const done = (page: Page) => page.context().close();
+
+test("every page passes the accessibility scan and fits its screen", async () => {
+  for (const view of [LAPTOP, PHONE, SMALLEST]) await Promise.all(PAGES.map(async (path) => {
+    const page = await open(path, { view });
+    const label = `${path} at ${view.width}`;
+    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+    assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target).join(" | ")}`), [], label);
+    assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0, `${label} scrolls sideways`);
+    await done(page);
+  }));
+});
+
+test("pages load without errors and with under 200 KB of browser code, most of it the framework", async () => {
+  for (const path of PAGES) {
+    const context = await browser.newContext({ extraHTTPHeaders: { cookie } });
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    await page.goto(`http://localhost:${PORTS.sample}${path}`, { waitUntil: "networkidle" });
+    const bytes = await page.evaluate(() => (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter((r) => r.name.endsWith(".js")).reduce((sum, r) => sum + r.encodedBodySize, 0));
+    assert.deepEqual(errors, [], path);
+    assert.ok(bytes > 0 && bytes < 200_000, `${path} sends ${bytes} bytes`);
+    await context.close();
+  }
+});
+
+test("a calendar item opens in place, by keyboard, and its address can be shared", async () => {
+  const page = await open("/");
+  const box = page.getByRole("button", { name: /Coding helpers/ });
+  await box.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await box.getAttribute("aria-pressed"), "true");
+  assert.ok(await page.getByRole("heading", { name: "Coding helpers speed up routine work" }).isVisible());
+  const address = new URL(page.url());
+  await done(page);
+  const again = await open(address.pathname + address.search);
+  assert.ok(await again.getByRole("heading", { name: "Coding helpers speed up routine work" }).isVisible());
+  await done(again);
+});
+
+test("a point on the map opens its insight, and the reader switch changes the advice", async () => {
+  for (const view of [LAPTOP, PHONE]) {
+    const page = await open("/map", { view });
+    const point = page.getByRole("button", { name: /Show insight: Assistants for support teams/ });
+    await point.click();
+    assert.equal(await point.getAttribute("aria-pressed"), "true");
+    const card = page.locator("article", { hasText: "Assistants for support teams" });
+    assert.equal(await card.getByRole("button").getAttribute("aria-expanded"), "true");
+    await page.waitForTimeout(1200);
+    const top = (await card.boundingBox())!.y;
+    const map = (await page.getByRole("region", { name: "Evidence map" }).boundingBox())!;
+    assert.ok(top >= (view === PHONE ? map.y + map.height - 2 : 0) && top < view.height, `the insight is in view, at ${top}`);
+    await page.getByRole("button", { name: "Student" }).click();
+    assert.match(await card.innerText(), /Learn now\. Learn how the measurement was done\./);
+    assert.match(page.url(), /reader=student/);
+    await done(page);
+  }
+});
+
+test("the map can be read as a table, and scrolling the list marks the matching point", async () => {
+  const page = await open("/map");
+  await page.locator(".list").evaluate((list) => list.scrollTo(0, list.scrollHeight));
+  await page.waitForTimeout(200);
+  assert.equal(await page.locator('.pt[aria-pressed="true"]:visible').count(), 1);
+  assert.equal(await page.getByRole("button", { name: /Show insight: An insurer/ }).getAttribute("aria-pressed"), "false");
+  await page.getByRole("button", { name: "Show as a table" }).click();
+  assert.equal(await page.getByRole("row").count(), 9);
+  await done(page);
+});
+
+test("the Issue menu opens another month and keeps it on the other pages", async () => {
+  const page = await open("/");
+  await page.getByLabel("Issue").selectOption({ label: "October 2026" });
+  await page.waitForURL(/issue=2026-10/);
+  assert.match(await words(page), /As published on/);
+  await page.getByRole("link", { name: "Skills", exact: true }).click();
+  await page.waitForURL(/\/skills\?issue=2026-10/);
+  await done(page);
+});
+
+test("the content is there without browser code", async () => {
+  const page = await open("/", { scripts: false });
+  assert.match(await words(page), /A testing start-up raises its first round/);
+  await done(page);
+});
+
+// The ten special states the design names, and three more the site can meet.
+const STATES: [name: string, path: string, site: Site, expected: RegExp][] = [
+  ["not scored yet", "/items/ITEM-0008", "sample", /Value score Not scored yet/],
+  ["not yet reviewed", "/map", "sample", /Not yet reviewed/],
+  ["caution", "/items/ITEM-0004", "sample", /Caution\. The company reversed part of the change\./],
+  ["provisional", "/search?q=reasoning", "sample", /A new model plans longer tasks/],
+  ["provisional, with its date", "/?item=ITEM-0013", "sample", /Provisional, found 9 December 2026/],
+  ["no Gold this month", "/map", "stopped", /No development reached Gold this month\./],
+  ["source not read", "/?issue=2026-10", "sample", /Fabrikam Partners: not read this month\./],
+  ["run stopped", "/", "stopped", /The January 2027 run stopped at this step: read the sources\. Everything already published is still here\./],
+  ["no results", "/search?topic=skills_careers&label=Gold", "sample", /No items match Skills and careers and Gold\. Clear the search and filters/],
+  ["frozen, with its correction", "/?issue=2026-11", "sample", /As published on .* Go to the current month Corrected on 5 December 2026: “Companies must keep/],
+  ["first issue", "/?issue=2026-10", "sample", /This is the first issue, so there is nothing to compare yet\. From November/],
+  ["held below Gold", "/items/ITEM-0009", "sample", /held at Promising/],
+  ["nothing recorded", "/", "empty", /Nothing has been added yet\./],
+  ["no database", "/", "none", /The records can’t be reached/],
+];
+for (const [name, path, site, expected] of STATES) {
+  test(`state: ${name}`, async () => {
+    for (const view of [LAPTOP, SMALLEST]) {
+      const page = await open(path, { site, view });
+      assert.match(await words(page), expected);
+      assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0, "scrolls sideways");
+      await done(page);
+    }
+  });
+}
+
+test("addresses that do not exist say so", async () => {
+  for (const path of ["/?issue=1999-01", "/items/ITEM-9999", "/items/x'--", "/nope"]) {
+    const page = await open(path);
+    assert.match(await words(page), /Nothing is here/, path);
+    await done(page);
+  }
+});

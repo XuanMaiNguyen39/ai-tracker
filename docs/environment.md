@@ -14,6 +14,7 @@
 | GitHub | Public repository `ai-tracker`, by the owner's choice. Work is added, never deleted or force-pushed |
 | Node.js 26.15.1 and GitHub's `gh` 2.108.0 | Installed in `~/.local/opt`, linked from `~/.local/bin` |
 | Website (`web/`) | Online on Vercel's free plan with every address locked. The owner's sign-in works (package 0 accepted) |
+| Screens (`web/src/`) | All reading screens, search and a look-only owner's desk are built and tested on this Mac (package 2). The online site still shows the older placeholder |
 | Database (`web/db/`) | Tables, rules, access roles and made-up sample data are written and tested. No online database exists yet: that needs a free Neon account |
 | Secrets scan before each commit | Working. Turn it on in a new copy with `git config core.hooksPath .githooks` |
 
@@ -59,7 +60,8 @@ Run these in `web/`. All are free.
 | `npm test` | Tests sign-in, scoring, record formats and every database rule, on a throwaway database |
 | `npm run typecheck` | Checks that the parts of the code fit together |
 | `DATABASE_URL=... npm run db:migrate` | Builds or updates the online database. Without an address it only tries the steps on a throwaway one |
-| `npm run build && npm run test:site` | Builds the site, then visits it as a stranger and as the owner |
+| `npm run db:local -- sample` | Builds a throwaway database of made-up records in `web/.local/`. Use `trial` for the private real ones |
+| `npm run build && npm run test:site` | Builds the site, then visits it as a stranger and as the owner. It opens every page in Chrome at three sizes and checks accessibility and each special state |
 
 GitHub runs the same checks, plus the secrets scan, on every upload (`.github/workflows/checks.yml`).
 

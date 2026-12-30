@@ -22,13 +22,12 @@ alter table reading_note enable row level security;
 create policy owner_sees_all on reading_note to owner using (true) with check (true);
 create policy pipeline_sees_saved on reading_note for select to pipeline using (not draft);
 
--- Version 1 of the score, approved by the owner on 30 December 2026. Levels 1 and 3 sit in the product definition
--- and are added to the wording before the Scorer first runs (package 4), as a new version if a score has used this one.
+-- Version 1 of the score, approved by the owner on 30 December 2026. The wording is the product definition's.
 insert into scoring_version (id, active_from, weights, limits, level_wording) values ('v1', '2026-12-30',
   '{"result": 30, "proof": 25, "scale": 20, "durability": 15, "repeatability": 10}',
   '{"points": {"Gold": 70, "Promising": 45, "Watch": 20}, "proof": ["Watch", "Watch", "Promising", "Gold", "Gold"], "result": ["Watch", "Promising", "Gold", "Gold", "Gold"], "blindGap": 10}',
-  '{"result": {"0": "Nothing shown", "2": "An operating measure, such as cost per case", "4": "Company profit, at least 5% of EBIT"},
-    "proof": {"0": "Opinion", "2": "Survey with a stated sample, or a company''s own estimate", "4": "Independent study or audited figures"},
-    "scale": {"0": "Announced", "2": "One organisation in production", "4": "Common across industries"},
-    "durability": {"0": "Unknown or reversed", "2": "6 months or more, costs partly known", "4": "24 months or more, use expanding"},
-    "repeatability": {"0": "One-off", "2": "Works with process redesign", "4": "Repeated independently in different settings"}}');
+  '{"result": ["Nothing shown", "Activity or time saved", "An operating measure, such as cost per case", "Cost or revenue of a whole function", "Company profit, at least 5% of EBIT"],
+    "proof": ["Opinion", "Vendor claim or benchmark", "Survey with a stated sample, or a company''s own estimate", "Named company''s measured result with baseline and period, or controlled studies that disagree", "Independent controlled or field study, or audited figures"],
+    "scale": ["Announced", "Pilot or early access", "One organisation in production", "Several organisations in production", "Common across industries"],
+    "durability": ["Unknown or reversed", "Under 6 months, or costs hidden", "6 months or more, costs partly known", "12 months or more, net of costs", "24 months or more, with use expanding"],
+    "repeatability": ["One-off", "Needs rare conditions", "Works with process redesign", "Repeated by a few others", "Repeated independently in different settings"]}');

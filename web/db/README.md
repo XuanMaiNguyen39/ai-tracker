@@ -3,7 +3,9 @@
 - `migrations/`: numbered steps that build the database. Never edit one that has run online. Add a new one.
   1. roles, 2. tables, 3. rules, 4. what readers may see, 5. who may do what
 - `migrate.ts`: runs the steps that have not run yet.
-- `sample.ts`: made-up data for building the screens. For throwaway databases only.
+- `sample.ts`: made-up data for the tests. For throwaway databases only.
+- `trial.ts`: loads the real trial records from `private/trial.json`, which is not in Git.
+- `local.ts`: builds a throwaway database on this Mac from either one.
 
 | Role | Can |
 |---|---|

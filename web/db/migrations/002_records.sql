@@ -65,7 +65,7 @@ create table source (
   id text primary key check (id ~ '^[a-z0-9-]+$'),
   name text not null check (has_text(name)),
   publisher text not null check (has_text(publisher)),
-  publisher_view text not null check (publisher_view in ('consultant', 'vendor', 'researcher', 'government')), -- "who says what"
+  publisher_view text not null check (publisher_view in ('consultant', 'vendor', 'researcher', 'government', 'press')), -- "who says what"
   url text not null check (url ~ '^https://'),
   switched_on boolean not null default true,
   lane text check (lane in ('open', 'ask_first', 'person_only')), -- no lane means it is not read
@@ -408,7 +408,8 @@ create table learning_option (
   name text not null check (has_text(name)),
   provider text not null check (has_text(provider)),
   url text check (url ~ '^https://'),
-  status text not null check (status in ('open', 'retiring', 'closed')),
+  status text not null check (status in ('open', 'restricted', 'retiring', 'closed')),
+  what_to_know text,
   last_checked date
 );
 create table skill_learning_option (

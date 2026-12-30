@@ -10,3 +10,7 @@ runs/
 .state/
 # Names that must never be committed, one per line (see scripts/scan.py)
 .confidential-names
+
+# Real records for the trial, and databases built on this Mac. The repository is public, so neither goes in it
+private/
+.local/

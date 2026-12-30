@@ -1,12 +1,24 @@
 /** Package 0's gate, run against the built site: npm run build && npm run test:site */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { mkdirSync, rmSync } from "node:fs";
 import { after, before, test } from "node:test";
+import { connect } from "../db/connect.ts";
+import { migrate } from "../db/migrate.ts";
+import { loadSample } from "../db/sample.ts";
 import { createSession, readSettings } from "../src/lib/identity.ts";
 
 const PORT = 3457;
 const BASE = `http://localhost:${PORT}`;
-const env = { VERCEL_APP_CLIENT_ID: "cl_test", OWNER_VERCEL_ID: "owner", SESSION_SECRET: "s".repeat(32) };
+const env = { VERCEL_APP_CLIENT_ID: "cl_test", OWNER_VERCEL_ID: "owner", SESSION_SECRET: "s".repeat(32), DATABASE_URL: "", TRACKER_FOLDER: ".local/test-stranger" };
+
+rmSync(env.TRACKER_FOLDER, { recursive: true, force: true });
+mkdirSync(env.TRACKER_FOLDER, { recursive: true });
+const { db, close } = await connect(undefined, env.TRACKER_FOLDER);
+await migrate(db);
+await loadSample(db);
+await close();
+
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], {
   env: { ...process.env, ...env, NEXT_TELEMETRY_DISABLED: "1" },
   stdio: "ignore",
@@ -24,7 +36,7 @@ before(async () => {
 after(() => server.kill());
 
 const PATHS = [
-  "/", "/map", "/ideas", "/skills", "/desk", "/desk/sources", "/items/ITEM-0001", "/search?q=x", "/no-such-page", "/api/x",
+  "/", "/map", "/ideas", "/skills", "/desk", "/desk/sources", "/items/ITEM-0001", "/search?q=x", "/icon.svg", "/no-such-page", "/api/x",
   "/sign-in/x", "/sign-inx", "/auth/callback/x", "/auth/sign-out", "/_next/image?url=x", "/_next/data/x.json", "/favicon.ico",
 ];
 
@@ -43,7 +55,7 @@ test("a stranger is sent to the sign-in page from everywhere", async () => {
       // For page-data addresses, Next.js names the sign-in page's data in a header of its own.
       if (path === "/_next/data/x.json") assert.equal(answer.headers.get("x-nextjs-redirect"), "/_next/data/x/sign-in.json", label);
       else assert.equal(new URL(answer.headers.get("location") ?? "", BASE).pathname, "/sign-in", label);
-      assert.doesNotMatch(await answer.text(), /signed in/, label);
+      assert.doesNotMatch(await answer.text(), /Technology tracker|Latest developments/, label);
     }
   }
 });
@@ -77,7 +89,7 @@ test("the owner gets in and can sign out", async () => {
   const headers = { cookie: `__Host-session=${await createSession(readSettings(env))}` };
   const home = await visit("/", { headers });
   assert.equal(home.status, 200);
-  assert.match(await home.text(), /signed in/);
+  assert.match(await home.text(), /Latest developments/);
   const out = await visit("/auth/sign-out", { method: "POST", headers });
   assert.equal(out.status, 303);
   assert.match(out.headers.get("set-cookie") ?? "", /__Host-session=;.*(Max-Age=0|1970)/i);

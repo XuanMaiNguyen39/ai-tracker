@@ -54,9 +54,10 @@ create view pilot.items as
          i.whats_new, i.action, i.action_reader, i.start_up, i.capability_marker, i.industries, i.functions, i.regions,
          i.caution, i.caution_reason, i.first_seen, i.last_evidence, i.state_changed_at, i.run_id,
          s.final_label as label, s.points, s.result, s.proof, s.scoring_version,
+         coalesce(s.agent_version = 'trial', false) as trial_score, -- scored by hand before the Scorer exists, and marked so on screen
          coalesce(i.status = 'live' and s.final_label >= 'Watch', false) as on_map, -- worked out, never stored
          (select jsonb_object_agg(kind, body) from (select distinct on (kind) kind, body from text_block where item_id = i.id and live_at is not null order by kind, live_at desc, id desc) t) as texts,
-         (select jsonb_agg(jsonb_build_object('source', x.source_id, 'publisher', p.publisher, 'url', x.url) order by x.source_id) from item_source x join source p on p.id = x.source_id where x.item_id = i.id) as sources,
+         (select jsonb_agg(jsonb_build_object('source', x.source_id, 'publisher', p.publisher, 'view', p.publisher_view, 'url', x.url) order by x.source_id) from item_source x join source p on p.id = x.source_id where x.item_id = i.id) as sources,
          item_is_person_only(i.id) as person_only
   from item i left join score s on s.id = i.current_score_id
   where i.status not in ('candidate', 'rejected') and i.merged_into is null;
@@ -96,6 +97,18 @@ create view pilot.skills as
          basis_is_person_only('skill', k.id) or cites_person_only(concat_ws(' ', k.name, k.what_was_found, k.first_step)) as person_only
   from skill k where k.live_at is not null and k.review_state <> 'rejected';
 
+-- Learning options stand on their own, because a certification can matter without a skill resting on it.
+create view pilot.learning_options as
+  select id, name, provider, url, status, what_to_know, last_checked, false as person_only from learning_option;
+create view pilot.scoring_versions as
+  select id, weights, limits, level_wording, active_from, false as person_only from scoring_version;
+
+-- Settings the pages need, and whether the monthly run worked, so a page can say when it was last updated.
+create view pilot.settings as
+  select name, value, false as person_only from setting where name in ('highlights_per_month', 'calendar_months', 'stalled_after_months');
+create view pilot.updates as
+  select id, kind, covers_month, state, step, coalesce(finished_at, started_at) as at from run where kind in ('automatic', 'one_click', 'baseline', 'owner');
+
 -- "Also found": links only, until they are read.
 create view pilot.finds as
   select id, title, publisher, url, published, topic, reason from lead
@@ -116,7 +129,7 @@ create view pilot.calls as
 do $$
 declare name text;
 begin
-  foreach name in array array['sources', 'evidence', 'scores', 'items', 'report_findings', 'advice', 'topic_readings', 'ideas', 'skills', 'issue_records', 'corrections', 'calls'] loop
+  foreach name in array array['sources', 'evidence', 'scores', 'items', 'report_findings', 'advice', 'topic_readings', 'ideas', 'skills', 'learning_options', 'scoring_versions', 'settings', 'issue_records', 'corrections', 'calls'] loop
     execute format('create view public_site.%I as select * from pilot.%I where person_only is false', name, name);
   end loop;
 end $$;
@@ -137,7 +150,8 @@ begin
     union all select wanted, 'advice', v.id::text, v.person_only, to_jsonb(v) from pilot.advice v where v.issue_id = wanted
     union all select wanted, 'topic_reading', v.id::text, v.person_only, to_jsonb(v) from pilot.topic_readings v where v.issue_id = wanted
     union all select wanted, 'idea', v.id::text, v.person_only, to_jsonb(v) from pilot.ideas v where v.issue_id = wanted
-    union all select wanted, 'skill', v.id::text, v.person_only, to_jsonb(v) from pilot.skills v where v.issue_id = wanted;
+    union all select wanted, 'skill', v.id::text, v.person_only, to_jsonb(v) from pilot.skills v where v.issue_id = wanted
+    union all select wanted, 'learning_option', v.id::text, v.person_only, to_jsonb(v) from pilot.learning_options v;
   get diagnostics copied = row_count;
   insert into call (item_id, issue_id, label)
     select v.id, wanted, v.label from pilot.items v where v.status = 'live' and v.label >= 'Promising' and v.event_date < last_day;

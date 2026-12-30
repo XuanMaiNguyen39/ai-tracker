@@ -18,3 +18,9 @@ They are not copied here, so there is one version of each. Decisions made while 
 | B10 | 2026-12-30 | Tests run on a small Postgres inside the test itself, and again on real Postgres 18 on GitHub | Nothing to install on the Mac, and the version Neon uses is still tested |
 | B11 | 2026-12-30 | Only the owner can add a scoring version, and one that has been used cannot change | Old scores keep the meaning they had |
 | B12 | 2026-12-30 | A saved reading note must be complete, or marked "nothing new" or "skipped" | An empty note cannot become evidence |
+| B13 | 2026-12-30 | The screens are judged on the real developments from the approved design. Made-up data is for automatic tests only | The owner asked for it. The real records stay in `private/`, outside Git, because some figures have limits on reuse |
+| B14 | 2026-12-30 | The owner's four settings: a twelve-month calendar, at most five highlights a month, a possible Gold held at Promising unless the blind score also reaches Gold, and "stalled" after three months with no new evidence | Proposed at package 1's gate |
+| B15 | 2026-12-30 | A frozen issue is read only from its own copies, and every other view is read live, through the same page code | An old issue can never change when a record does |
+| B16 | 2026-12-30 | Evidence shows the month it was published, not the day | Some exact days are not confirmed |
+| B17 | 2026-12-30 | Pages read the database on every visit. Saved copies of pages wait until the monthly run exists to refresh them | Simpler, and fast enough for one reader |
+| B18 | 2026-12-30 | Each page sends about 142 KB of browser code, above the design's 100 KB target | Nearly all of it is Next.js and React. The tests stop it growing past 200 KB |

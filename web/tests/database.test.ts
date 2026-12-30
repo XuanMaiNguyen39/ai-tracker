@@ -267,7 +267,7 @@ test("a reader role reaches views only, and sees no private field", async () => 
 
 test("the public set shows nothing that rests on a Person-only source", async () => {
   const views = (await all("select table_name from information_schema.views where table_schema = 'public_site'")).map((v) => v.table_name);
-  assert.equal(views.length, 14);
+  assert.equal(views.length, 17);
   const words = async (role: string, schema: string) => as(role, async () => {
     let text = "";
     for (const view of views) text += JSON.stringify(await all(`select * from ${schema}.${view}`));

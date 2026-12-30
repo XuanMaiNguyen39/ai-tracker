@@ -2,32 +2,12 @@
 // It goes in through the same rules as real data, and its labels come from the real scoring code.
 // Never load it into the live database: real records are never deleted, so it could not be taken out again.
 import assert from "node:assert/strict";
-import { QUESTIONS, score, settle, VERSION_1, type Levels } from "../src/lib/scoring.ts";
+import { add, addScore, fillEmpty } from "./fill.ts";
 import type { Db } from "./migrate.ts";
 
 const NUMBERS = [..."12345"].map(Number);
 
-export async function loadSample(db: Db): Promise<void> {
-  const { rows } = await db.query("select count(*)::int as n from tracker.source");
-  if (rows[0]!.n > 0) throw new Error("This database already has records. Sample data only goes into an empty one");
-  await db.exec("begin; set local search_path = tracker");
-  try {
-    await fill(db);
-    await db.exec("commit");
-  } catch (error) {
-    await db.exec("rollback");
-    throw error;
-  }
-}
-
-async function add(db: Db, table: string, row: Record<string, unknown>, returning = "id"): Promise<any> {
-  const names = Object.keys(row);
-  const { rows } = await db.query(
-    `insert into tracker.${table} (${names.join(", ")}) values (${names.map((_, i) => `$${i + 1}`).join(", ")}) returning ${returning}`,
-    Object.values(row).map((v) => (v !== null && typeof v === "object" && !Array.isArray(v) ? JSON.stringify(v) : v)),
-  );
-  return rows[0]![returning];
-}
+export const loadSample = (db: Db) => fillEmpty(db, fill);
 
 type Item = {
   name: string; title: string; on: string; org: string; topic: string; news: string; do: string; for: string;
@@ -71,28 +51,6 @@ async function fill(db: Db) {
     });
   };
 
-  const scoreItem = async (item: string, runId: string, given: number[], blind: number[] | undefined, ids: string[]) => {
-    const levels = Object.fromEntries(QUESTIONS.map((q, i) => [q, given[i]])) as Levels;
-    const first = score(levels, VERSION_1);
-    const row = (l: Levels, by: string) => ({
-      item_id: item, run_id: runId, scoring_version: "v1", scored_by: by, agent_version: "sample", model: "none", ...l,
-      ...Object.fromEntries(QUESTIONS.map((q) => [`${q}_reason`, `${ids[0]} supports level ${l[q]} (made up).`])),
-    });
-    const insert = async (values: Record<string, unknown>) => {
-      const id = await add(db, "score", values);
-      for (const question of QUESTIONS) for (const e of ids) await add(db, "score_evidence", { score_id: id, question, evidence_id: e, evidence_revision: 1 }, "score_id");
-      return id;
-    };
-    let second, pair = null;
-    if (blind) {
-      const l = Object.fromEntries(QUESTIONS.map((q, i) => [q, blind[i]])) as Levels;
-      second = score(l, VERSION_1);
-      pair = await insert({ ...row(l, "blind_agent"), points: second.points, label: second.label });
-    }
-    const settled = settle(first, second, VERSION_1);
-    return insert({ ...row(levels, "agent"), points: first.points, label: settled.label, held_reason: settled.heldReason, blind_pair_id: pair });
-  };
-
   const addItem = async (runId: string, i: Item) => {
     const id = await add(db, "item", {
       run_id: runId, short_name: i.name, title: i.title, event_date: i.on, organisation: i.org, topic: i.topic, whats_new: i.news, action: i.do, action_reader: i.for,
@@ -104,7 +62,7 @@ async function fill(db: Db) {
     if (i.levels) {
       const ids = [await evidence(id, i.source, runId, i.on, { finding: `Made-up finding about ${i.name}`, figure: i.figure?.[0] ?? null, unit: i.figure?.[1] ?? null, sample: "example sample", kind: i.kind ?? "study" })];
       if (i.against) ids.push(await evidence(id, "example-research", runId, i.on, { finding: i.against, kind: "study", direction: "contradicts" }));
-      scoreId = await scoreItem(id, runId, i.levels, i.blind, ids);
+      scoreId = await addScore(db, { item: id, run: runId, levels: i.levels, blind: i.blind, evidence: ids });
       const figure = i.figure ? `{{evidence:${ids[0]}.figure}}` : "a small part";
       const texts = {
         finding: `Teams saved ${figure} of their time`, headline: i.title, what_happened: `${i.news} In this made-up example, the change was ${figure}.`,
@@ -178,7 +136,7 @@ async function fill(db: Db) {
   const novemberReading = await run("reading", "2026-11-01");
   const rescore = async (name: string, given: number[], more: Record<string, unknown>) => {
     const e = await evidence(idOf(name), "example-research", november, "2026-11-12", { finding: `New made-up evidence about ${name}`, kind: "study", ...more });
-    await db.query("update tracker.item set current_score_id = $2, last_evidence = '2026-11-12' where id = $1", [idOf(name), await scoreItem(idOf(name), november, given, undefined, [e])]);
+    await db.query("update tracker.item set current_score_id = $2, last_evidence = '2026-11-12' where id = $1", [idOf(name), await addScore(db, { item: idOf(name), run: november, levels: given, evidence: [e] })]);
   };
   await rescore("Agent platform", [2, 3, 3, 2, 1], { figure: "11", unit: "percent" }); // Watch to Promising
   await rescore("Service agent reversal", [0, 2, 2, 0, 1], { direction: "contradicts" }); // Promising to Watch

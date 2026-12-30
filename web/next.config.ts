@@ -9,5 +9,6 @@ const headers = [
 
 export default {
   poweredByHeader: false,
+  serverExternalPackages: ["pg", "@electric-sql/pglite"],
   headers: async () => [{ source: "/:path*", headers }],
 } satisfies NextConfig;

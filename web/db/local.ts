@@ -1,0 +1,21 @@
+// Builds a database in a folder on this Mac, for looking at the screens: npm run db:local -- sample|trial
+// It is always built afresh in a new folder, because records are never deleted from inside.
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { connect } from "./connect.ts";
+import { migrate } from "./migrate.ts";
+import { loadSample } from "./sample.ts";
+import { loadTrial } from "./trial.ts";
+
+const kind = process.argv[2];
+if (kind !== "sample" && kind !== "trial") throw new Error("Say which data to load: sample or trial");
+const folder = fileURLToPath(new URL(`../.local/${kind}`, import.meta.url));
+if (existsSync(folder)) rmSync(folder, { recursive: true });
+mkdirSync(folder, { recursive: true });
+const { db, close } = await connect(undefined, folder);
+await migrate(db);
+if (kind === "sample") await loadSample(db);
+else await loadTrial(db, JSON.parse(readFileSync(new URL("../../private/trial.json", import.meta.url), "utf8")));
+const { rows } = await db.query("select status::text, label::text, count(*)::int as n from pilot.items group by 1, 2 order by 1, 2");
+console.table(rows);
+await close();
