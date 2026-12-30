@@ -113,7 +113,7 @@ const PAGES: Record<string, string> = {
   [ADDRESSES["google-cloud-notes"]![0]!]: rss(["Gemini update", "https://docs.cloud.google.com/a", "2026-12-03"], ["Gemini in November", "https://docs.cloud.google.com/b", "2026-11-30"]),
   [ADDRESSES["aws-docs"]![0]!]: rss(["Bedrock change", "https://docs.aws.amazon.com/a", "2026-12-04"]),
   [ADDRESSES.epoch![0]!]: "Model,Organization,Publication date\nExample-1,Northwind,2026-12-10\nExample-0,Northwind,2026-10-01\n",
-  [ADDRESSES["hiring-lab"]![0]!]: "date,jobcountry,ai_share\n2026-11-28,US,4.0\n2026-12-05,US,4.1\n2026-12-12,US,4.2\n",
+  [ADDRESSES["hiring-lab"]![0]!]: "date,jobcountry,ai_share\n2025-10-31,US,2.0\n2026-10-31,US,3.9\n2026-11-14,US,3.95\n2026-11-30,US,4.0\n",
   [ADDRESSES.nvidia![0]!]: rss(["AI factory", "https://nvidianews.nvidia.com/news/a", "2026-12-08"]),
   [ADDRESSES.microsoft![0]!]: rss(["Copilot news", "https://blogs.microsoft.com/a", "2026-12-08"]),
   [ADDRESSES.microsoft![1]!]: rss(["Garden party", "https://www.microsoft.com/b", "2026-12-08"]),
@@ -198,6 +198,19 @@ test("a month is collected once, kept by each source's rules, and never twice", 
   assert.ok(again.lines.every((l) => l.result === "read" && l.added === 0));
 });
 
+test("job adverts count while the file is one month behind, and not when it is older", async () => {
+  const address = ADDRESSES["hiring-lab"]![0]!;
+  const { rows: [saved] } = await asPipeline(() => db.query("select title, published::text, stored_copy from tracker.document where source_id = 'hiring-lab'"));
+  assert.deepEqual([saved!.title, saved!.published], ["AI in job adverts, to 2026-11-30", "2026-11-30"]);
+  const text = readFileSync(new URL(saved!.stored_copy, setup(fakeInternet().net).folder), "utf8");
+  assert.match(text, /2026-10-31: ai_share 3\.9\./);
+  assert.doesNotMatch(text, /3\.95|2025-10-31/, "only the last reading of each month, one year back");
+  const { calls, net } = fakeInternet({ [address]: "date,jobcountry,ai_share\n2026-10-31,US,3.9\n" });
+  const { lines } = await asPipeline(() => collect(db, "automatic", MONTH, setup(net), "hiring-lab"));
+  assert.deepEqual(lines.map((l) => [l.source, l.result, l.found]), [["hiring-lab", "read", 0]]);
+  assert.deepEqual(calls.map((c) => c.url), [address], "only the source asked for is read");
+});
+
 test("the cleared sources keep no lasting copy, and headline-only sources keep no text at all", async () => {
   const { calls, net } = fakeInternet();
   const { lines } = await asPipeline(() => collect(db, "one_click", MONTH, setup(net)));
@@ -210,6 +223,9 @@ test("the cleared sources keep no lasting copy, and headline-only sources keep n
   });
   assert.equal(readdirSync(join(folder, "working", "2026-12-one_click")).length, 5, "TechCrunch and Hacker News left no text");
   assert.equal(existsSync(join(folder, "documents", "nvidia")), false);
+  const story = "https://hacker-news.firebaseio.com/v0/item/1.json";
+  const later = await asPipeline(() => collect(db, "one_click", MONTH, setup(fakeInternet({ [story]: PAGES[story]!.replace("210", "350") }).net)));
+  assert.ok(later.lines.every((l) => l.added === 0), "a headline is not saved again when its points change");
 });
 
 test("one broken source is marked and the rest carry on; most broken means a failed run", async () => {

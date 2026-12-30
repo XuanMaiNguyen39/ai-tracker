@@ -1,6 +1,7 @@
 // Collects new documents and saves them for the research agents. The owner runs it: npm run collect
 //   npm run collect -- plan               show what would be read and what is refused, without going online
 //   npm run collect                       read the Open and the cleared sources for this month
+//   npm run collect -- only <source>      read one source again, such as hiring-lab
 //   npm run collect -- link <address>     read one page from a cleared source
 // Add --local to use a database on this Mac (npm run db:local -- trial) instead of the online one.
 import { createHash } from "node:crypto";
@@ -58,8 +59,10 @@ async function save(db: Db, run: string, source: Source, found: Found[], { folde
     }
     const { rows } = await db.query(
       `insert into tracker.document (source_id, run_id, title, url, published, fingerprint, stored_copy, expires_at)
-       values ($1, $2, $3, $4, $5, $6, $7::text, case when $7::text is null then null else now() + interval '${KEEP_DAYS} days' end) on conflict (source_id, fingerprint) do nothing returning id`,
-      [source.id, run, doc.title.slice(0, 500), doc.url, doc.published && doc.published <= today ? doc.published : null, fingerprint, lasting ? place : null],
+       select $1, $2, $3, $4, $5::date, $6, $7::text, case when $7::text is null then null else now() + interval '${KEEP_DAYS} days' end
+       where $8 or not exists (select from tracker.document where source_id = $1 and url = $4) -- a headline whose points changed is not new
+       on conflict (source_id, fingerprint) do nothing returning id`,
+      [source.id, run, doc.title.slice(0, 500), doc.url, doc.published && doc.published <= today ? doc.published : null, fingerprint, lasting ? place : null, doc.text !== ""],
     );
     added += rows.length;
   }
@@ -81,7 +84,7 @@ export function tidy(folder: string): void {
 const record = (db: Db, run: string, source: string, result: string, reason: string | null, found = 0, added = 0) =>
   db.query(
     `insert into tracker.collection (run_id, source_id, result, reason, found, added) values ($1, $2, $3, $4, $5, $6)
-     on conflict (run_id, source_id) do update set result = excluded.result, reason = excluded.reason, found = excluded.found, added = greatest(collection.added, 0) + excluded.added, finished_at = now()
+     on conflict (run_id, source_id) do update set result = excluded.result, reason = excluded.reason, added = collection.added + excluded.added, found = greatest(collection.found, excluded.found, collection.added + excluded.added), finished_at = now()
      where collection.result <> 'read' or excluded.result = 'read'`,
     [run, source, result, reason, found, added],
   );
@@ -99,10 +102,10 @@ function inTurn(db: Db): Db {
   return { query: (sql, values) => queue(() => db.query(sql, values)) as any, exec: (sql) => queue(() => db.exec(sql)) };
 }
 
-export async function collect(connection: Db, kind: Kind, month: string, setup: Setup): Promise<{ run: string; lines: Line[] }> {
+export async function collect(connection: Db, kind: Kind, month: string, setup: Setup, only?: string): Promise<{ run: string; lines: Line[] }> {
   const db = inTurn(connection);
   const run = await startRun(db, kind, month, setup.today);
-  const { rows: sources } = await db.query<Source>(`select ${FIELDS} from tracker.source where lane = $1 and adapter is not null order by id`, [LANE[kind]]);
+  const { rows: sources } = await db.query<Source>(`select ${FIELDS} from tracker.source where lane = $1 and adapter is not null and ($2::text is null or id = $2) order by id`, [LANE[kind], only ?? null]);
   // Different publishers are read side by side; one publisher only ever gets one request at a time.
   const lines = await Promise.all(sources.map(async (source): Promise<Line> => {
     const line = (result: Line["result"], reason: string | null, found = 0, added = 0): Line => ({ source: source.id, name: source.name, result, reason, found, added });
@@ -184,11 +187,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const setup: Setup = { today, contact: contact || undefined, folder };
       if (words[0] === "plan") console.table(await plan(db, today));
       else if (words[0] === "link") console.table([await withRole(db, "pipeline", () => collectLink(db, words[1] ?? "", setup))]);
-      else if (words.length) throw new Error(`"${words[0]}" is not something this command can do`);
+      else if (words.length && !(words[0] === "only" && words[1])) throw new Error(`"${words[0]}" is not something this command can do`);
       else {
+        if (words[1] && !(await db.query("select from tracker.source where id = $1 and adapter is not null", [words[1]])).rows.length) throw new Error(`There is no source called ${words[1]} to read`);
         for (const kind of ["automatic", "one_click"] as const) {
+          if (words[1] && !(await db.query("select from tracker.source where id = $1 and lane = $2 and adapter is not null", [words[1], LANE[kind]])).rows.length) continue;
           console.log(kind === "automatic" ? "Reading the open sources. This takes a few minutes" : "Reading the sources you cleared");
-          const { lines } = await withRole(db, "pipeline", () => collect(db, kind, `${today.slice(0, 7)}-01`, setup));
+          const { lines } = await withRole(db, "pipeline", () => collect(db, kind, `${today.slice(0, 7)}-01`, setup, words[1]));
           console.table(lines.map(({ name, result, found, added, reason }) => ({ name, result, found, new: added, reason: reason ?? "" })));
         }
         console.log("Done. Tell Claude the collection has finished.");

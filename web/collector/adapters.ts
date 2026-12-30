@@ -94,10 +94,12 @@ async function hiringLab(job: Job): Promise<Found[]> {
     const key = `${place ? row[place] : ""}|${when.slice(0, 7)}`;
     if (!latest.has(key) || toDay(latest.get(key)![day]!)! < when) latest.set(key, row);
   }
-  const start = `${Number(job.to.slice(0, 4)) - 1}${job.to.slice(4, 7)}`;
+  // The file runs about a month behind, so last month's reading is this month's news. The same readings are never saved twice.
+  const newest = [...latest.values()].map((row) => toDay(row[day]!)!).sort().at(-1);
+  const monthBefore = new Date(Date.UTC(Number(job.from.slice(0, 4)), Number(job.from.slice(5, 7)) - 2, 1)).toISOString().slice(0, 10);
+  if (!newest || newest < monthBefore) return [];
+  const start = `${Number(newest.slice(0, 4)) - 1}${newest.slice(4, 7)}`;
   const kept = [...latest].filter(([key]) => key.split("|")[1]! >= start).sort(([a], [b]) => a.localeCompare(b)).map(([, row]) => row);
-  const newest = kept.map((row) => toDay(row[day]!)!).sort().at(-1);
-  if (!newest || newest < job.from) return [];
   const lines = kept.map((row) => `${place ? `${row[place]}, ` : ""}${toDay(row[day]!)}: ${measures.map((m) => `${m} ${row[m]}`).join("; ")}.`);
   return [{ title: `AI in job adverts, to ${newest}`, url: "https://github.com/hiring-lab/ai-tracker", published: newest, text: clip(["Indeed Hiring Lab, last reading of each month.", ...lines].join("\n")) }];
 }
