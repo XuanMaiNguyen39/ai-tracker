@@ -15,6 +15,7 @@
 | Node.js 26.15.1 and GitHub's `gh` 2.108.0 | Installed in `~/.local/opt`, linked from `~/.local/bin` |
 | Website (`web/`) | Online on Vercel's free plan with every address locked. The owner's sign-in works (package 0 accepted) |
 | Screens (`web/src/`) | All reading screens, search and a look-only owner's desk are built and tested on this Mac (package 2). The online site still shows the older placeholder |
+| Neon's command-line tool 9.26.0 | Installed with `npm i -g neon`. Signed in through the browser, and linked to the trial project (`web/.neon`, not in Git). To undo: `neon profile remove DEFAULT`, then `npm rm -g neon` |
 | Database (`web/db/`) | Tables, rules, access roles and made-up sample data are written and tested. No online database exists yet: that needs a free Neon account |
 | Secrets scan before each commit | Working. Turn it on in a new copy with `git config core.hooksPath .githooks` |
 

@@ -24,4 +24,4 @@ They are not copied here, so there is one version of each. Decisions made while 
 | B16 | 2026-12-30 | Evidence shows the month it was published, not the day | Some exact days are not confirmed |
 | B17 | 2026-12-30 | Pages read the database on every visit. Saved copies of pages wait until the monthly run exists to refresh them | Simpler, and fast enough for one reader |
 | B18 | 2026-12-30 | Each page sends about 142 KB of browser code, above the design's 100 KB target | Nearly all of it is Next.js and React. The tests stop it growing past 200 KB |
-| B19 | 2026-12-30 | The website signs in to the database with its own login, which can only read the pages' views. The owner enters Neon's address once, with typing hidden | If the website were broken into, it could not change a record or read private notes. Claude never sees the address |
+| B19 | 2026-12-30 | The website signs in to the database with its own login, which can only read the pages' views. The owner runs the one command that sets it up | If the website were broken into, it could not change a record or read private notes. Claude never reads the address |

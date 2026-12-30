@@ -1,5 +1,5 @@
 // Fills a new, empty Neon database with the private trial records and connects the locked website to it: npm run db:online
-// The owner runs this. It asks for Neon's connection address with typing hidden, and never prints or saves it.
+// The owner runs this. It uses the address `neon init` saved in .env.local, or asks for it with typing hidden. It never prints it.
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -57,7 +57,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const password = randomBytes(32).toString("base64url");
     const trial = JSON.parse(readFileSync(new URL("../../private/trial.json", import.meta.url), "utf8"));
-    const { setup, website } = addresses(await askHidden("Paste the Neon address and press Return (it stays invisible): "), password);
+    const { setup, website } = addresses(process.env.DATABASE_URL || (await askHidden("Paste the Neon address and press Return (it stays invisible): ")), password);
 
     console.log("1 of 3: building the tables and adding the trial records");
     const online = await connect(setup);

@@ -11,6 +11,11 @@ runs/
 # Names that must never be committed, one per line (see scripts/scan.py)
 .confidential-names
 
+# Neon's guides and its connection for Claude Code. Put them back with: neon skills, neon mcp
+.claude/skills/
+skills-lock.json
+.mcp.json
+
 # Real records for the trial, and databases built on this Mac. The repository is public, so neither goes in it
 private/
 .local/
