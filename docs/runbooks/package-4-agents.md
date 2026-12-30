@@ -1,9 +1,9 @@
 # Create and test the research agents
 
-Creating agents is free. Testing them spends Console credit: about $3 expected, and no new work starts once the total could pass $6.
+Creating agents is free. The tests cost about $1 of Console credit, and no new work starts once the total could pass $6.
 
-1. **Make a workspace.** In the [Console](https://platform.claude.com), create a workspace called `ai-tracker` and give it a monthly spend limit of $25. Agents belong to the workspace they are made in, so do this first.
-2. **Sign in to it.** Run `ant auth login` and choose `ai-tracker`.
+1. **Choose a workspace.** Agents belong to the workspace they are made in. The owner uses "Default". A separate one with a monthly spend limit is safer, but not required.
+2. **Sign in to it.** Run `ant auth login` and choose it.
 3. **Preview, then create.** `uv run research.py sync` shows the six agents and two environments. Add `--yes` to create them.
 4. **Test.** In `web/`, run `npm run agents:test -- --yes`. It prints PASS or FAIL for each gate and saves the details in `runs/calibration/`.
 5. **If a gate fails,** change that agent's file in `prompts/`, run `uv run research.py sync --yes`, and run that gate alone, such as `npm run agents:test -- --yes claims`. Run every gate once more before using the agents.

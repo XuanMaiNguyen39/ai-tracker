@@ -6,10 +6,10 @@
 |---|---|
 | Claude Code project | Ready |
 | `ant` and `uv` on this Mac | Installed (2.24.0 and 0.14.0) |
-| Agent files | Six agents written, and accepted by `ant` in a preview (package 4) |
-| Console sign-in | Working. A workspace of its own with a spend limit is still to be made |
-| Agents and cloud environments | Not created. The owner says yes first |
-| Release gates | Written, and tested with pretend agents. Not run with real ones yet. One gate needs 30 items scored by people |
+| Agent files | Six agents, version 1 (package 4). Results in `docs/agents/` |
+| Console sign-in | Working, in the "Default" workspace by the owner's choice |
+| Agents and cloud environments | Created on 30 December 2026. Their ids are in `claude-lock.json`, on this Mac only |
+| Release gates | All that can run have passed, for $1.05. One is open: it needs 30 items scored by people |
 | Schedule | None. It belongs to the application (package 5) |
 | GitHub | Public repository `ai-tracker`, by the owner's choice. Work is added, never deleted or force-pushed |
 | Node.js 26.15.1 and GitHub's `gh` 2.108.0 | Installed in `~/.local/opt`, linked from `~/.local/bin` |
@@ -27,8 +27,8 @@
 - **`uv`** runs the project's Python script and fetches the libraries it needs.
 
 ## First-time setup
-1. At https://platform.claude.com, make sure there is credit. Create a workspace called `ai-tracker` and give it a $25 monthly spend limit.
-2. In Terminal, run `ant auth login` and choose that workspace. No API key is needed.
+1. At https://platform.claude.com, make sure there is credit.
+2. In Terminal, run `ant auth login` and choose a workspace. No API key is needed.
 3. `uv run research.py check` confirms the connection.
 4. `uv run research.py sync --yes` creates the agents. It is free.
 5. In `web/`, `npm run agents:test -- --yes` runs the release gates. It stops starting work before the total could pass $6.
