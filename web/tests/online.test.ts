@@ -22,11 +22,17 @@ test("a wrong or hidden address is refused without repeating it", () => {
   }
 });
 
-test("the website's login reads the pages' views and nothing else, and setup can be repeated", async () => {
+test("setup works from an ordinary login like Neon's, can be repeated, and leaves the website a login that only reads", async () => {
   const { db, close } = await connect();
+  // Neon's login may create roles but is not a superuser, so the database's own rules apply to it.
+  await db.exec("create role boss login createrole; grant create on schema public to boss; do $$ begin execute format('grant create on database %I to boss', current_database()); end $$; set session authorization boss");
+  await assert.rejects(prepare(db, PASSWORD, () => Promise.reject(new Error("Stopped halfway"))), /Stopped halfway/);
+  const acting = async () => (await db.query<{ yes: boolean }>("select pg_has_role('boss', 'owner', 'usage') as yes")).rows[0]!.yes;
+  assert.equal(await acting(), false, "the owner's rights are given back after a failure");
   await prepare(db, PASSWORD, loadSample);
+  assert.equal(await acting(), false, "the owner's rights are given back");
   await prepare(db, PASSWORD, () => assert.fail("The records were loaded twice"));
-  await db.exec("set session authorization website");
+  await db.exec("reset session authorization; set session authorization website");
   await assert.rejects(db.query("select from pilot.items"), /permission denied/);
   await db.exec("set role reader");
   assert.ok((await db.query("select from pilot.items")).rows.length > 0);

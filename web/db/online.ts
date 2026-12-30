@@ -34,7 +34,15 @@ export async function prepare(db: Db, password: string, load: (db: Db) => Promis
   if (!/^[\w-]{32,}$/.test(password)) throw new Error("The website's password must be long and plain");
   await migrate(db);
   const { rows } = await db.query<{ n: number }>("select count(*)::int as n from tracker.source");
-  if (rows[0]!.n === 0) await load(db);
+  if (rows[0]!.n === 0) {
+    // Only the owner may add sources, and the owner is the one running this. The right is held for the load and then given back.
+    await db.exec("grant owner to current_user");
+    try {
+      await load(db);
+    } finally {
+      await db.exec("revoke owner from current_user");
+    }
+  }
   const { rows: login } = await db.query("select from pg_roles where rolname = 'website'");
   await db.exec(`${login.length ? "alter" : "create"} role website login noinherit password '${password}'; grant reader to website`);
 }
