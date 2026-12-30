@@ -29,7 +29,7 @@ export function addresses(given: string, password: string): { setup: string; web
   return { setup, website: url.href };
 }
 
-/** Builds the tables, loads the records if there are none, and gives the website a login that can only read the pages' views. */
+/** Builds the tables, loads the records if there are none, and gives the website a login that can read the pages' views and record the owner's decisions, and nothing else. */
 export async function prepare(db: Db, password: string, load: (db: Db) => Promise<void>): Promise<void> {
   if (!/^[\w-]{32,}$/.test(password)) throw new Error("The website's password must be long and plain");
   await migrate(db);
@@ -44,7 +44,7 @@ export async function prepare(db: Db, password: string, load: (db: Db) => Promis
     }
   }
   const { rows: login } = await db.query("select from pg_roles where rolname = 'website'");
-  await db.exec(`${login.length ? "alter" : "create"} role website login noinherit password '${password}'; grant reader to website`);
+  await db.exec(`${login.length ? "alter" : "create"} role website login noinherit password '${password}'; grant reader, desk to website`);
 }
 
 async function askHidden(question: string): Promise<string> {
