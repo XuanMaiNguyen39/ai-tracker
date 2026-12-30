@@ -86,8 +86,9 @@ export class Purse {
   #held = 0;
   readonly limitCents: number;
   constructor(limitCents: number) { this.limitCents = limitCents; }
-  async use<T>(cents: number, work: () => Promise<Outcome<T>>): Promise<Outcome<T> | null> {
-    if (this.spent + this.#held + cents > this.limitCents) return null;
+  /** "leave" is kept back for later steps, so early ones cannot use up the money for the last. */
+  async use<T>(cents: number, work: () => Promise<Outcome<T>>, leave = 0): Promise<Outcome<T> | null> {
+    if (this.spent + this.#held + cents > this.limitCents - leave) return null;
     this.#held += cents;
     let cost = cents; // if it breaks before saying what it cost, count all of it
     try {

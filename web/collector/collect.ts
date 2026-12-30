@@ -45,6 +45,9 @@ async function startRun(db: Db, kind: Kind, month: string, today: string): Promi
   return rows[0]!.id;
 }
 
+/** Where a document's text would be: one place if it may be kept, another if it is only borrowed. */
+export const places = (source: string, run: string, fingerprint: string) => ({ lasting: `documents/${source}/${fingerprint}.txt`, borrowed: `working/${run.replace(":", "-")}/${fingerprint}.txt` });
+
 /** Saves documents not seen before. The text goes to a file on this Mac, because the database holds only where it is. */
 async function save(db: Db, run: string, source: Source, found: Found[], { folder, today }: Setup): Promise<number> {
   let added = 0;
@@ -52,7 +55,7 @@ async function save(db: Db, run: string, source: Source, found: Found[], { folde
     const fingerprint = createHash("sha256").update(JSON.stringify([doc.url, doc.title, doc.text])).digest("hex");
     const lasting = source.storage_rule === "may_store_text" && doc.text !== "";
     // A text we may not keep waits in "working" for the agents. tidy() removes it after 7 days at the latest.
-    const place = lasting ? `documents/${source.id}/${fingerprint}.txt` : `working/${run.replace(":", "-")}/${fingerprint}.txt`;
+    const place = places(source.id, run, fingerprint)[lasting ? "lasting" : "borrowed"];
     if (doc.text) {
       mkdirSync(new URL(".", new URL(place, folder)), { recursive: true });
       writeFileSync(new URL(place, folder), doc.text);
@@ -91,15 +94,31 @@ const record = (db: Db, run: string, source: string, result: string, reason: str
 
 export type Line = { source: string; name: string; result: "read" | "missed" | "refused"; reason: string | null; found: number; added: number };
 
-/** Sources are read side by side, but the database connection takes one question at a time. */
-function inTurn(db: Db): Db {
+export type Turns = Db & { /** Several steps, all or nothing, with nobody else's in between. */ atomic: <T>(job: (db: Db) => Promise<T>) => Promise<T> };
+
+/** Work goes on side by side, but the database connection takes one question at a time. */
+export function inTurn(db: Db): Turns {
   let last: Promise<unknown> = Promise.resolve();
   const queue = <T>(job: () => Promise<T>): Promise<T> => {
     const mine = last.then(job);
     last = mine.catch(() => {});
     return mine;
   };
-  return { query: (sql, values) => queue(() => db.query(sql, values)) as any, exec: (sql) => queue(() => db.exec(sql)) };
+  return {
+    query: (sql, values) => queue(() => db.query(sql, values)) as any,
+    exec: (sql) => queue(() => db.exec(sql)),
+    atomic: (job) => queue(async () => {
+      await db.exec("begin");
+      try {
+        const result = await job(db);
+        await db.exec("commit");
+        return result;
+      } catch (error) {
+        await db.exec("rollback").catch(() => {}); // the first error is the one worth telling
+        throw error;
+      }
+    }),
+  };
 }
 
 export async function collect(connection: Db, kind: Kind, month: string, setup: Setup, only?: string): Promise<{ run: string; lines: Line[] }> {

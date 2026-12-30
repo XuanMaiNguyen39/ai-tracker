@@ -19,8 +19,8 @@ export async function migrate(db: Db): Promise<string[]> {
   for (const name of todo) {
     await db.exec("begin");
     try {
-      // Everything after the roles belongs to the migrator role, not to whoever ran this.
-      if (!name.startsWith("001")) await db.exec("set local role migrator");
+      // Everything but the roles belongs to the migrator role, not to whoever ran this.
+      if (!name.endsWith("_roles.sql")) await db.exec("set local role migrator");
       await db.exec(readFileSync(new URL(name, FOLDER), "utf8"));
       await db.exec("reset role; reset search_path");
       await db.query("insert into public.migration (name) values ($1)", [name]);
