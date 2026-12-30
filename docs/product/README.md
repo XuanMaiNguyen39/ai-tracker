@@ -8,11 +8,5 @@ The readable versions are Claude Docs. They need the owner's sign-in.
 
 If the first two disagree, the specification wins unless the change is listed in the architecture's "Decisions and coverage" tab.
 
-## Known differences (30 December 2026)
-Specification draft 2 follows the approved design. The owner has not yet formally approved the draft itself. Until the architecture is updated, use the specification for these:
-- Reader pages are Dashboard, Evidence map, Ideas and Skills. SC-04, SC-05 and SC-08 are retired, so don't build the topics, capabilities, track record or compare addresses.
-- An item can be "Listed" (shown as "Not scored yet") as soon as it has a source. A score is optional.
-- New records: report finding, reader advice, topic reading. New item fields include `event_date`, `organisation`, `start_up` and the calculated `on_map` (label Watch or better).
-- FR-38 to FR-46 are new. FR-20 (filters) is now Should; FR-21 (evidence map) is now Must.
-- Defaults to confirm at the package 1 gate: the calendar shows twelve months, and at most five developments are highlighted per month.
-- Not drawn yet: filters, search, the desk with ten reading sources, a start-up item.
+## Status (30 December 2026)
+The architecture matches specification draft 2. The owner has not yet formally approved the draft itself. Defaults to confirm at the package 1 gate: the calendar shows twelve months, and at most five developments are highlighted per month.

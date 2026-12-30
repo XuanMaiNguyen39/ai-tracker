@@ -11,8 +11,9 @@
 | Agents and cloud environment | Not created. These agent files predate the approved design and are replaced in package 4, so don't run `sync` yet |
 | Tests that use the agents | Not run yet, so nothing below is proven end to end |
 | Schedule | Not created. The schedule test creates it and pauses it straight away |
-| GitHub | Private repository planned, waiting for the owner. Until then, changes are tracked on this Mac only |
-| Website tools (Node.js) | Not installed. Waiting for the owner's yes |
+| GitHub | Private repository approved. Waiting for the owner to sign in on this Mac |
+| Node.js 26.15.1 and GitHub's `gh` 2.108.0 | Installed in `~/.local/opt`, linked from `~/.local/bin` |
+| Website (`web/`) | Sign-in page built and tested on this Mac. Not online yet |
 | Secrets scan before each commit | Working. Turn it on in a new copy with `git config core.hooksPath .githooks` |
 
 ## What each tool does
@@ -48,6 +49,17 @@ Run these in the project folder.
 
 Results land in `runs/`, one folder per run: `report.md`, `evidence-log.csv` and the agents' working files.
 
+## Website commands
+Run these in `web/`. All are free.
+
+| Command | What it does |
+|---|---|
+| `npm ci --ignore-scripts` | Installs the exact library versions in `package-lock.json` |
+| `npm test` | Tests the sign-in rules |
+| `npm run build && npm run test:site` | Builds the site, then visits it as a stranger and as the owner |
+
+GitHub runs the same checks, plus the secrets scan, on every proposed change (`.github/workflows/checks.yml`).
+
 ## Choices to know about
 - **Websites:** agents reach only the sites in `settings.yaml`. That is a small test list until the product brief sets the real one.
 - **File boundaries:** Managed Agents has no setting I found for limiting which files an agent can write. The instructions set the rule, and `research.py` checks every write after each run.
@@ -61,4 +73,4 @@ See `docs/runbooks/package-0-owner-setup.md`.
 ## Remove everything
 1. `uv run research.py cleanup --all --yes` permanently archives the agents, environment and schedule, and deletes the test runs and files. It does not delete real research runs. Delete those in the Console.
 2. `ant auth logout` signs this Mac out.
-3. Delete `ant`, `uv` and `uvx` from `~/.local/bin`, then this folder.
+3. Delete `ant`, `uv`, `uvx`, `node`, `npm`, `npx` and `gh` from `~/.local/bin`, the Node and `gh` folders from `~/.local/opt`, then this folder.

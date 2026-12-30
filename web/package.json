@@ -1,0 +1,27 @@
+{
+  "name": "ai-tracker-web",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --test 'tests/*.test.ts'",
+    "test:site": "node --test tests/stranger.site.ts"
+  },
+  "dependencies": {
+    "jose": "6.3.1",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "typescript": "7.1.2"
+  }
+}

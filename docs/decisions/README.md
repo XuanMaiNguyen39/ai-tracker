@@ -9,3 +9,5 @@ They are not copied here, so there is one version of each. Decisions made while 
 | B1 | 2026-12-30 | The confidential-names list stays in an untracked file, `.confidential-names` | The list is itself confidential |
 | B2 | 2026-12-30 | Protection is set to "All Deployments" before anything is deployed | Vercel's default leaves the production address open to anyone ([docs](https://vercel.com/docs/deployment-protection)) |
 | B3 | 2026-12-30 | Package 0 uses Vercel's free plan. Pro starts with the first scheduled run (D14) | "All Deployments" protection is on every plan, so the gate can be met at no cost |
+| B4 | 2026-12-30 | Sign in with Vercel uses a one-time code check (PKCE) and no client secret. It asks for the account id only | One less key to store and replace. Only the owner's id is let in |
+| B5 | 2026-12-30 | Sign-in is checked before every request and again inside each page | One missed check does not expose a page |
