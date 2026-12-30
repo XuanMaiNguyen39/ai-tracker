@@ -13,7 +13,8 @@
 | Schedule | Not created. The schedule test creates it and pauses it straight away |
 | GitHub | Public repository `ai-tracker`, by the owner's choice. Work is added, never deleted or force-pushed |
 | Node.js 26.15.1 and GitHub's `gh` 2.108.0 | Installed in `~/.local/opt`, linked from `~/.local/bin` |
-| Website (`web/`) | Online on Vercel's free plan with every address locked. The owner's sign-in is not connected yet |
+| Website (`web/`) | Online on Vercel's free plan with every address locked. The owner's sign-in works (package 0 accepted) |
+| Database (`web/db/`) | Tables, rules, access roles and made-up sample data are written and tested. No online database exists yet: that needs a free Neon account |
 | Secrets scan before each commit | Working. Turn it on in a new copy with `git config core.hooksPath .githooks` |
 
 ## What each tool does
@@ -55,7 +56,9 @@ Run these in `web/`. All are free.
 | Command | What it does |
 |---|---|
 | `npm ci --ignore-scripts` | Installs the exact library versions in `package-lock.json` |
-| `npm test` | Tests the sign-in rules |
+| `npm test` | Tests sign-in, scoring, record formats and every database rule, on a throwaway database |
+| `npm run typecheck` | Checks that the parts of the code fit together |
+| `DATABASE_URL=... npm run db:migrate` | Builds or updates the online database. Without an address it only tries the steps on a throwaway one |
 | `npm run build && npm run test:site` | Builds the site, then visits it as a stranger and as the owner |
 
 GitHub runs the same checks, plus the secrets scan, on every upload (`.github/workflows/checks.yml`).

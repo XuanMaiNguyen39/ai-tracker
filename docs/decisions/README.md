@@ -12,3 +12,9 @@ They are not copied here, so there is one version of each. Decisions made while 
 | B4 | 2026-12-30 | Sign in with Vercel uses a one-time code check (PKCE) and no client secret. It asks for the account id only | One less key to store and replace. Only the owner's id is let in |
 | B5 | 2026-12-30 | Sign-in is checked before every request and again inside each page | One missed check does not expose a page |
 | B6 | 2026-12-30 | The GitHub repository is public, and work is only ever added to it | The owner's choice. The website and its data stay private. Checks run on uploads by the owner's account, not on strangers' proposals |
+| B7 | 2026-12-30 | The rules live in the database as well as the code | A mistake in a page or an agent cannot raise a label, change a frozen issue or publish an unchecked text |
+| B8 | 2026-12-30 | Scores, evidence, frozen issues, corrections and calls are only ever added. A corrected figure is a new revision | Readers can always see what was said and when. It also means sample data must never go into the live database |
+| B9 | 2026-12-30 | Anything that rests on a source only the owner may read is marked, and a second, stricter set of views leaves it out | A public site could be opened later without showing that material |
+| B10 | 2026-12-30 | Tests run on a small Postgres inside the test itself, and again on real Postgres 18 on GitHub | Nothing to install on the Mac, and the version Neon uses is still tested |
+| B11 | 2026-12-30 | Only the owner can add a scoring version, and one that has been used cannot change | Old scores keep the meaning they had |
+| B12 | 2026-12-30 | A saved reading note must be complete, or marked "nothing new" or "skipped" | An empty note cannot become evidence |
