@@ -3,7 +3,7 @@
 Only the owner can create accounts, accept terms and enter passwords. Nothing here costs money.
 Never paste a password or key into a chat or a file in this project.
 
-1. **GitHub:** sign in on this Mac with `gh auth login`. The build then creates the private `ai-tracker` repository. Done.
+1. **GitHub:** sign in on this Mac with `gh auth login`. The build uploads to the existing `ai-tracker` repository, which is public. Done.
 2. **Vercel:** sign up on the free Hobby plan, then sign in on this Mac with `npx --yes vercel@69.11.0 login`.
 3. **Project mailbox:** create an email address used only by the tracker. It is the contact address sent to the SEC. The SEC feed stays off until it exists.
 4. **Vercel support:** ask whether the collector is allowed. Suggested text:

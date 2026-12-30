@@ -11,9 +11,9 @@
 | Agents and cloud environment | Not created. These agent files predate the approved design and are replaced in package 4, so don't run `sync` yet |
 | Tests that use the agents | Not run yet, so nothing below is proven end to end |
 | Schedule | Not created. The schedule test creates it and pauses it straight away |
-| GitHub | Private repository `ai-tracker`, under the account chosen by the owner |
+| GitHub | Public repository `ai-tracker`, by the owner's choice. Work is added, never deleted or force-pushed |
 | Node.js 26.15.1 and GitHub's `gh` 2.108.0 | Installed in `~/.local/opt`, linked from `~/.local/bin` |
-| Website (`web/`) | Sign-in page built and tested on this Mac. Not online yet |
+| Website (`web/`) | Online on Vercel's free plan with every address locked. The owner's sign-in is not connected yet |
 | Secrets scan before each commit | Working. Turn it on in a new copy with `git config core.hooksPath .githooks` |
 
 ## What each tool does
@@ -58,7 +58,7 @@ Run these in `web/`. All are free.
 | `npm test` | Tests the sign-in rules |
 | `npm run build && npm run test:site` | Builds the site, then visits it as a stranger and as the owner |
 
-GitHub runs the same checks, plus the secrets scan, on every proposed change (`.github/workflows/checks.yml`).
+GitHub runs the same checks, plus the secrets scan, on every upload (`.github/workflows/checks.yml`).
 
 ## Choices to know about
 - **Websites:** agents reach only the sites in `settings.yaml`. That is a small test list until the product brief sets the real one.
