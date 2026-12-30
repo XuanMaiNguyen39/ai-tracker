@@ -21,7 +21,7 @@ The owner is not a full-time engineer. Explain tools in plain words.
 - Ask before anything that spends money, deletes, or pushes to GitHub. Ask before the first agent is created and before the 2026 baseline run.
 - Limits: $50 in a normal month, plus $60 once for the 2026 baseline.
 - Read a source automatically only in the lane the architecture gives it. Never automate McKinsey, Bain, PwC, KPMG, Gartner or the other vendors the owner reads, and never give an agent their report text.
-- The agents in `research.py` predate the approved five-agent design and are replaced in package 4. Don't create them in the Console before then.
+- The agents in `research.py` predate the approved agent design and are replaced in package 4. Don't create them in the Console before then.
 - Keep each agent to the tools in `ROLES` in `research.py`. Agents that read the web must never hold credentials.
 - Never read, print or store API keys or sign-in files.
 - Assume the code may become public: no organisation, client or confidential names.
