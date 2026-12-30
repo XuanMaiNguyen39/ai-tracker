@@ -11,7 +11,7 @@
 | Agents and cloud environment | Not created. These agent files predate the approved design and are replaced in package 4, so don't run `sync` yet |
 | Tests that use the agents | Not run yet, so nothing below is proven end to end |
 | Schedule | Not created. The schedule test creates it and pauses it straight away |
-| GitHub | Private repository approved. Waiting for the owner to sign in on this Mac |
+| GitHub | Private repository `ai-tracker`, under the account chosen by the owner |
 | Node.js 26.15.1 and GitHub's `gh` 2.108.0 | Installed in `~/.local/opt`, linked from `~/.local/bin` |
 | Website (`web/`) | Sign-in page built and tested on this Mac. Not online yet |
 | Secrets scan before each commit | Working. Turn it on in a new copy with `git config core.hooksPath .githooks` |

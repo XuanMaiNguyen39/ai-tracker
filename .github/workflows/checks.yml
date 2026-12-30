@@ -1,8 +1,5 @@
 name: Checks
-on:
-  pull_request:
-  push:
-    branches: [main]
+on: push # every branch, so a change is checked before anyone proposes it
 
 permissions:
   contents: read
