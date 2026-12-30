@@ -14,7 +14,8 @@
     "db:migrate": "node db/migrate.ts",
     "db:local": "node db/local.ts",
     "db:online": "node --env-file-if-exists=.env.local db/online.ts",
-    "test:site": "node --test 'tests/*.site.ts'"
+    "test:site": "node --test 'tests/*.site.ts'",
+    "collect": "node --env-file-if-exists=.env.local collector/collect.ts"
   },
   "dependencies": {
     "jose": "6.3.1",
