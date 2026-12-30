@@ -12,3 +12,5 @@ If the first two disagree, the specification wins unless the change is listed in
 The architecture matches specification draft 2. The owner has not yet formally approved the draft itself. Defaults to confirm at the package 1 gate: the calendar shows twelve months, and at most five developments are highlighted per month.
 
 Added the same day: the architecture's Discovery plan. It brings a sixth agent (the Scout, web search only, weekly), a lead table, new fields on `source` and `report_finding`, and three owner actions. The automatic run reads 45 documents a month. Read that tab and the updated Data model before building the package 1 database.
+
+For package 3: read the Vendor plan's "Four industry data sources" section. Adapter code summarises large data files before an agent sees them (D22). The Cloudflare token is added by the Vercel Sandbox firewall and never passed to the collector (D23). Cloudflare stays off until its token exists.
