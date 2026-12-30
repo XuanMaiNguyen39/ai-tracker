@@ -183,6 +183,7 @@ test("each agent has only its own tools, and only the Scout can search", () => {
     const on = [...file.matchAll(/- name: (\w+)\n\s+enabled: true/g)].map((m) => m[1]);
     assert.deepEqual(on, agent === "scout" ? ["web_search"] : [], agent);
     assert.equal(file.match(/enabled: false/g)!.length, agent === "scout" ? 8 : 9, "every other tool is named and off");
+    assert.match(file, /default_config:\n\s+enabled: false\n\s+permission_policy:\n\s+type: always_ask/, "a tool switched on by mistake waits for a person");
     assert.doesNotMatch(file, /mcp_servers|vault|credential_id/);
     for (const tool of file.matchAll(/^- type: custom\n  name: (\w+)/gm)) assert.ok(readFileSync(new URL(`../../prompts/${agent}.md`, import.meta.url), "utf8").includes(tool[1]!) || file.match(/^- type: custom/gm)!.length === 1, `${agent} is told about ${tool[1]}`);
     assert.ok(settings()[agent].test_cents <= settings()[agent].limit_cents);

@@ -9,7 +9,7 @@ tools:
   default_config:
     enabled: false
     permission_policy:
-      type: always_allow
+      type: always_ask
   configs:
   - name: bash
     enabled: false

@@ -42,9 +42,10 @@ def toolset(allowed: list[str], never_search: list[str]) -> dict:
         config = {"name": tool, "enabled": tool in allowed}
         if tool == "web_search" and config["enabled"]:
             config["blocked_domains"] = never_search
+            config["permission_policy"] = {"type": "always_allow"}  # it handles nothing private
         configs.append(config)
     return {"type": "agent_toolset_20260401",
-            "default_config": {"enabled": False, "permission_policy": {"type": "always_allow"}}, "configs": configs}
+            "default_config": {"enabled": False, "permission_policy": {"type": "always_ask"}}, "configs": configs}  # a tool switched on by mistake waits for a person
 
 
 def files() -> dict[str, str]:

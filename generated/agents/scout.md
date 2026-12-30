@@ -9,7 +9,7 @@ tools:
   default_config:
     enabled: false
     permission_policy:
-      type: always_allow
+      type: always_ask
   configs:
   - name: bash
     enabled: false
@@ -44,6 +44,8 @@ tools:
     - carta.com
     - forbes.com
     - openrouter.ai
+    permission_policy:
+      type: always_allow
 - type: custom
   name: submit_leads
   description: Send the reports worth looking at. An empty list is a good answer. Code checks it and replies with any errors, which you can correct once.
