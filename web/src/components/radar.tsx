@@ -91,7 +91,7 @@ export function Radar({ data, header }: { data: Data; header: ReactNode }) {
                       {latest(theme)?.enough && latest(theme)!.low !== latest(theme)!.high && <p><strong>Likely range:</strong> {latest(theme)!.low}% to {latest(theme)!.high}%, if our weights are a little wrong or a signal is.</p>}
                     </div>
                   ) : <p>{theme.in_plain_words}</p>}
-                  <div className="ways"><button type="button" className="under" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Show less" : "How is this decided?"}</button><Link className="pill white" href={`/signals?theme=${theme.id}`} prefetch={false}>See its signals</Link></div>
+                  <div className="ways"><button type="button" className="under" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Show less" : "How is this decided?"}</button><Link className="pill white" href={`/signals?theme=${theme.id}`} prefetch={false}>See its signals</Link><Link className="pill white" href={`/themes/${theme.id}`} prefetch={false}>Read the full story</Link></div>
                 </>
               )}
             </div>

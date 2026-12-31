@@ -8,6 +8,7 @@ import type { Angle, Does } from "../src/lib/ideas.ts";
 import type { Db } from "./migrate.ts";
 import { addPageTexts, addTheme, addVersions, updateOutlooks, type NewTheme } from "./radar.ts";
 import { addSkills, type NewSkills } from "./skills.ts";
+import { addThemePages, type NewThemePage } from "./themes.ts";
 import { addRating, addRatingVersions, type NewRating } from "./rating.ts";
 
 const NUMBERS = [..."12345"].map(Number);
@@ -208,6 +209,7 @@ async function fill(db: Db) {
   await add(db, "item", { run_id: december, title: "A link waiting to be checked", owner_note: "Example note from the owner" });
   await writeUp("2026-12-01", december, [idOf("Helpdesk assistants"), idOf("Claims automation"), idOf("Voice agent")], [platform, firmA], false);
   await addSkills(db, "2026-12-01", december, "2026-12-20", themes, idOf, SKILLS);
+  await addThemePages(db, "2026-10-01", "2026-10-31", themes, Object.fromEntries(THEMES.map((t) => [t.short, samplePage(t.short)])));
   await addIdeas(db, "2026-12-01", december, "2026-12-20", sampleIdeas(idOf));
   const fresh = await evidence(idOf("Claims automation"), "example-research", december, "2026-12-14", { finding: "Made-up accounts show the saving lasted a second year", kind: "study", proof: 4 });
   assert.ok(fresh);
@@ -232,6 +234,18 @@ async function fill(db: Db) {
 const PAGE = "https://research.example.com/skills";
 const detail = (name: string, figure?: string) => ({ name, figure, found: figure ? "of made-up employers call it important." : "A made-up trial found that it helps.", step: "Try it once this week.", basis: figure ? ("survey" as const) : ("not_scored" as const), source: ["Example survey", PAGE] as [string, string] });
 const row = (says: string) => ({ says, sources: [["Example study", PAGE, "supports"], ["Example trial", `${PAGE}-trial`, "disagrees"]] as NewSkills["rows"]["ideas"]["sources"] });
+const samplePage = (short: string): NewThemePage => {
+  const link = "https://research.example.com/theme", source = ["Example Research", "1 October 2026", link] as [string, string, string];
+  return {
+    why: "In this made-up example, the change would alter how teams plan their work.", mind: "Two flat readings in a row would lower the chance.",
+    use: short === "Example agents" ? { level: "In use", words: "Two made-up surveys agree.", sources: [["Example Research", link], ["Example Filings Office", "https://filings.example.com/theme"]] } : { words: "We need two independent sources, and have one so far." },
+    for: [{ text: `A made-up fact in favour of ${short}.`, direct: true, source }], against: short === "Example rules" ? [] : [{ text: `A made-up fact against ${short}.`, source }],
+    numbers: [{ title: "Example teams that use the tool", who: "500 made-up teams", question: "Do you use the tool?", unit: "%", source: "Example Research", weak: "Every number here is invented", line: 40, readings: [{ on: "2025-09-30", label: "2025", period: "September 2025", value: 12, sample: "500 made-up teams", url: link }, { on: "2026-09-30", label: "2026", period: "September 2026", value: 28.5, sample: "500 made-up teams", url: link, margin: 2 }] }],
+    examples: short === "Example rules" ? [] : [{ kind: "company", name: "Example Insurance", what: "Cut the cost of simple claims.", proof: 3, source }, { kind: "free", name: "Example Toolkit", what: "A made-up free tool.", proof: 1, source }],
+    check: { question: "Will the made-up measure reach 30%?", forecast: 0.6, due: "2027-03-31" },
+  };
+};
+
 const SKILLS: NewSkills = {
   details: { critical_thinking: [detail("Checking answers", "61%"), detail("Knowing a subject")], judgment: [detail("Doing what is fair")], people: [detail("Clear words", "72%")], creativity: [detail("Fresh ideas", "40%")], adaptability: [detail("Learning new tools")] },
   rows: { governance: row("A made-up finding about rules."), security: row("A made-up finding about alerts."), inputs: row("A made-up finding about data."), outputs: row("A made-up finding about tests."), ideas: row("A made-up finding about ideas."), others: row("A made-up finding about replies.") },

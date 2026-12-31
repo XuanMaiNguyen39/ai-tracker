@@ -403,7 +403,7 @@ for (const [name, view] of [["a wide window", { width: 1440, height: 820 }], ["a
 });
 
 test("No page scrolls sideways on the narrowest phone", async () => {
-  for (const path of ["/radar", "/signals", "/skills", "/ideas", ...[1, 2, 3, 4, 5, 6, 7].map((n) => `/ideas?step=${n}`)]) {
+  for (const path of ["/radar", "/themes/TH-0005", "/themes/TH-0002", "/signals", "/skills", "/ideas", ...[1, 2, 3, 4, 5, 6, 7].map((n) => `/ideas?step=${n}`)]) {
     const page = await open(path, { view: { width: 360, height: 640 } });
     assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, path);
     await page.context().close();
@@ -638,4 +638,72 @@ test("The Skills page has no accessibility faults, on both sizes", async () => {
     assert.deepEqual(violations.map((v) => `${view.width}: ${v.id}: ${v.nodes.map((x) => x.target).join(" ")}`), []);
     await page.context().close();
   }
+});
+
+const PARTS = ["The prediction", "Chance over time", "Why it matters", "For and against", "The numbers", "Who is doing it", "Skills it calls for", "What would change our mind"];
+
+test("The radar opens a theme's full story, which fills the window and follows the set order", async () => {
+  const page = await radar();
+  await page.locator(".name").first().click();
+  const name = await page.locator(".side h2, .panel h2, aside h2").first().innerText().catch(() => "");
+  await page.getByRole("link", { name: "Read the full story" }).click();
+  await page.waitForURL(/themes\/TH-/);
+  if (name) assert.equal(await page.locator("h1").innerText(), name);
+  await page.context().close();
+  for (const view of [{ width: 1440, height: 820 }, { width: 1366, height: 650 }, { width: 390, height: 760 }]) for (const id of ["TH-0005", "TH-0002"]) {
+    const page = await open(`/themes/${id}`, { view });
+    assert.equal(Math.round(await page.locator(".first-view").evaluate((e) => e.getBoundingClientRect().height)), view.height, id);
+    assert.deepEqual(await page.locator("main h2:visible").allInnerTexts(), PARTS.filter((p) => id === "TH-0005" || p !== "Chance over time"));
+    await page.context().close();
+  }
+});
+
+test("A theme's chance matches its records, and every number and example is complete", async () => {
+  const page = await open("/themes/TH-0005");
+  await page.getByRole("button", { name: "Skip the opening" }).click();
+  assert.match(await page.locator(".chance").innerText(), /73%[\s\S]*Likely[\s\S]*In use/);
+  assert.equal(await page.locator(".chart .on-laptop g > circle").count(), 3); // October, November and December, and nothing after
+  await page.getByText("It is not a forecast.").waitFor();
+  assert.match(await page.locator("main").innerText(), /Up \d+ points/);
+  for (const card of await page.locator(".box:has(.bars)").all()) assert.deepEqual(await card.locator("dt").allInnerTexts(), ["Who", "When", "Source", "Weak point"]);
+  for (const card of await page.locator(".examples .box").all()) assert.match(await card.innerText(), /Proof [0-4] of 4: /);
+  for (const link of await page.locator('main a[href^="http"]').all()) assert.match(await link.innerText(), /\S/);
+  await page.getByRole("button", { name: "How we set this" }).click();
+  await page.getByText("It is not a statistical margin of error.").waitFor();
+  await page.context().close();
+});
+
+test("A theme with too few signals shows its count, and its stored chance never reaches the browser", async () => {
+  const page = await open("/themes/TH-0002");
+  await page.getByText("It has 2 of the 5 independent signals it needs.").waitFor();
+  await page.getByText("Three more independent signals would let us give a first chance.").waitFor();
+  await page.getByText("None recorded yet.").waitFor();
+  await page.getByText("No company or competitor or free tool example found yet.").waitFor();
+  assert.ok(!(await page.content()).includes("70%"));
+  assert.ok(!/"percent":\s*70|\\"percent\\":70/.test(await page.content()));
+  await page.getByRole("button", { name: "Skip the opening" }).click();
+  await page.getByRole("button", { name: "Why no chance yet?" }).click();
+  await page.getByText("Two readings from the same survey count as one.").waitFor();
+  await page.context().close();
+});
+
+test("A theme's page has no accessibility faults, on both sizes, with or without a chance", async () => {
+  for (const view of [SMALL_LAPTOP, PHONE]) for (const id of ["TH-0005", "TH-0002"]) {
+    const page = await open(`/themes/${id}`, { view });
+    await page.getByRole("button", { name: "Skip the opening" }).click();
+    await page.locator("details").evaluateAll((all) => all.forEach((d) => ((d as HTMLDetailsElement).open = true)));
+    await page.waitForTimeout(2100);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    assert.deepEqual(violations.map((v) => `${view.width}: ${v.id}: ${v.nodes.map((x) => x.target).join(" ")}`), []);
+    await page.context().close();
+  }
+});
+
+test("A theme's page works without JavaScript, and an unknown theme is not found", async () => {
+  const page = await open("/themes/TH-0005", { scripts: false });
+  assert.equal(await page.locator(".chance").evaluate((e) => getComputedStyle(e).opacity), "1");
+  await page.context().close();
+  const context = await browser.newContext({ extraHTTPHeaders: { cookie } });
+  for (const [site, id] of [["sample", "TH-9999"], ["empty", "TH-0001"]] as const) assert.equal((await context.request.get(`http://localhost:${PORTS[site]}/themes/${id}`)).status(), 404);
+  await context.close();
 });

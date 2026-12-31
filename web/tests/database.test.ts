@@ -257,7 +257,7 @@ test("quotes stay with the owner, and the pipeline sees only saved notes", async
 
 test("a reader role reaches views only, and sees no private field", async () => {
   const tables = (await all("select table_name from information_schema.tables where table_schema = 'tracker'")).map((t) => t.table_name);
-  assert.equal(tables.length, 60);
+  assert.equal(tables.length, 65);
   for (const role of ["reader", "public_reader"]) for (const table of tables) await refused(role, `select from tracker.${table}`, DENIED);
   for (const view of ["items", "sources"]) await refused("public_reader", `select from pilot.${view}`, DENIED);
   for (const role of ["reader", "public_reader"]) await refused(role, `insert into ${role === "reader" ? "pilot" : "public_site"}.finds (title) values ('x')`, /permission denied|cannot insert/);
@@ -339,4 +339,43 @@ test("a link between skills needs its own signal, theme and month, and a skill n
   const strengths = Object.fromEntries((await allowed("reader", "select name, strength from pilot.technical_skills")).map((s) => [s.name, s.strength]));
   assert.equal(strengths["Keep good records"] === "partly_proven", false); // one signal is never more than early
   assert.ok(!(await allowed("reader", "select name from pilot.certifications")).some((c) => c.name === "Example Closed Exam"));
+});
+
+test("a theme's page names its sources, keeps its past, and needs two sources for how widely it is used", async () => {
+  const theme = "'TH-0001'", story = (use: string) => `insert into theme_story (theme_id, from_month, why_it_matters, change_our_mind, use_level, use_words) values (${theme}, '2027-01-01', 'why', 'mind', ${use}, 'words')`;
+  await allowed("pipeline", story("null"));
+  await refused("pipeline", story("'Common'"), /needs two independent sources/);
+  await refused("pipeline", `insert into theme_story values (${theme}, '2027-01-01', repeat('word ', 61), 'mind', null, 'words')`, /check constraint/);
+  await as("pipeline", async () => {
+    await db.exec(story("'In use'"));
+    await db.exec(`insert into theme_use_source values (${theme}, '2027-01-01', 'One', 'https://one.example.com'), (${theme}, '2027-01-01', 'Two', 'https://two.example.com')`);
+  });
+  await refused("pipeline", `insert into theme_example (theme_id, from_month, sort_order, kind, name, what, proof, source_name, source_date, source_url) values (${theme}, '2027-01-01', 1, 'company', 'A', 'b', 5, 's', 'd', 'https://a.example.com')`, /check constraint/);
+  await refused("owner", `insert into measure (theme_id, title, who_is_measured, question, unit, source_name) values (${theme}, 'No weak point', 'w', 'q', '%', 's')`, /a_shown_measure_is_complete/);
+  for (const table of ["theme_story", "theme_fact", "theme_example"]) await assert.rejects(all(`delete from tracker.${table}`), /restrict|never|cannot|history/i, table);
+});
+
+test("a check question is asked by the owner, answered once, and never reworded", async () => {
+  const which = "(select min(id) from theme_check)";
+  await refused("pipeline", "insert into theme_check (theme_id, question, forecast, asked_on, due_on) values ('TH-0001', 'q', 0.5, '2027-01-01', '2027-03-31')", DENIED);
+  await refused("pipeline", `update theme_check set forecast = 0.9 where id = ${which}`, DENIED);
+  await assert.rejects(all("update tracker.theme_check set question = 'easier'"), /never changes/);
+  const answer = `update theme_check set answer = 'yes', answered_on = '2027-03-31', what_happened = 'It did' where id = ${which}`;
+  await as("pipeline", async () => {
+    await db.exec(answer);
+    await assert.rejects(all(answer), /never changes/);
+    await db.exec("rollback; begin");
+  });
+  await refused("pipeline", `update theme_check set answer = 'yes' where id = ${which}`, /check constraint/);
+});
+
+test("a finished month keeps its theme pages, and a signal's move is worked out from the chance before it", async () => {
+  await as("owner", async () => {
+    await db.exec("select freeze_issue('2026-12-01')");
+    const kinds = (await all("select distinct record_type from issue_record where issue_id = '2026-12-01'")).map((r) => r.record_type);
+    for (const kind of ["theme_story", "theme_fact", "theme_example", "theme_check", "measure"]) assert.ok(kinds.includes(kind), kind);
+  });
+  const moves = await all("select m.points, s.direction from pilot.signal_moves m join pilot.signals s on s.id = m.id");
+  assert.ok(moves.length > 0);
+  for (const m of moves) assert.ok(m.direction === "supports" ? m.points >= 0 : m.points <= 0);
 });
