@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { add, addScore, fillEmpty } from "./fill.ts";
 import type { Db } from "./migrate.ts";
 import { addPageTexts, addTheme, addVersions, updateOutlooks, type NewTheme } from "./radar.ts";
+import { addRating, addRatingVersions, type NewRating } from "./rating.ts";
 
 const NUMBERS = [..."12345"].map(Number);
 
@@ -154,6 +155,16 @@ async function fill(db: Db) {
     const { rows } = await db.query("select id, revision, direction, proof from tracker.evidence where item_id = $1 order by made_at desc, id desc limit 1", [idOf(item)]);
     await add(db, "signal", { claim_id: claims.get(theme), evidence_id: rows[0]!.id, evidence_revision: rows[0]!.revision, origin_id: await add(db, "origin_group", { what: `Example study of ${item}` }), issue_id: month, run_id: runId, direction, bearing: "direct", vendor: rows[0]!.proof === 1 });
   };
+  await addRatingVersions(db);
+  const rated = async (name: string, runId: string, theme: string, r: Omit<NewRating, "item" | "run" | "themes" | "evidence">) => {
+    const { rows } = await db.query("select id from tracker.evidence where item_id = $1 order by made_at desc, id desc limit 1", [idOf(name)]);
+    return addRating(db, { ...r, item: idOf(name), run: runId, themes: [themes.get(theme)!], evidence: rows.map((e) => e.id) });
+  };
+  await rated("Helpdesk assistants", october, "Example service", { kind: "opportunity", type: "Enterprise use", levels: [3, 2, 1, 4], blind: [3, 2, 0.5, 4], need: "customers" });
+  await rated("Coding helpers", october, "Example agents", { kind: "opportunity", type: "Market data", levels: [3, 0.5, 0.5, 2], need: "software" });
+  await rated("Claims automation", october, "Example returns", { kind: "opportunity", type: "Enterprise use", levels: [1, 2, 1, 3], need: "return" });
+  await rated("Service agent reversal", october, "Example service", { kind: "risk", type: "Enterprise use", levels: [3, 2, 1, 2], need: "customers" });
+  await rated("Agent platform", october, "Example agents", { kind: "opportunity", type: "New capability", levels: [3, 1, 1, 1], need: "tasks" });
   await updateOutlooks(db, "2026-10-01");
   await db.query("select tracker.freeze_issue('2026-10-01', $1)", [JSON.stringify([{ publisher: "Fabrikam Partners", why: "not read this month" }])]);
 
@@ -178,6 +189,9 @@ async function fill(db: Db) {
   await writeUp("2026-11-01", november, [idOf("Helpdesk assistants"), idOf("Agent platform"), idOf("Record-keeping rule"), idOf("Contract review")], [platform, firmB]);
   await signal("2026-11-01", november, "Agent platform", "Example agents", "supports");
   await signal("2026-11-01", november, "Service agent reversal", "Example service", "contradicts");
+  await rated("Agent platform", november, "Example agents", { kind: "opportunity", type: "New capability", levels: [10, 1, 1, 2], need: "tasks" });
+  await rated("Contract review", november, "Example returns", { kind: "opportunity", type: "Competitor move", levels: [10, 1, 0.5, 2], need: "return" });
+  await rated("Record-keeping rule", november, "Example rules", { kind: "rule", type: "Law and rules", levels: [10, 3, 2, 4], blind: [10, 3, 0.5, 4], need: "govern" });
   await updateOutlooks(db, "2026-11-01");
   await db.query("select tracker.freeze_issue('2026-11-01')");
   await add(db, "correction", { issue_id: "2026-11-01", record_type: "item", record_id: idOf("Record-keeping rule"), original: "Companies must keep records of automated decisions.", replacement: "Large companies must keep records of automated decisions.", reason: "The rule covers large companies only", made_on: "2026-12-05" });
@@ -193,6 +207,8 @@ async function fill(db: Db) {
   const fresh = await evidence(idOf("Claims automation"), "example-research", december, "2026-12-14", { finding: "Made-up accounts show the saving lasted a second year", kind: "study", proof: 4 });
   assert.ok(fresh);
   await signal("2026-12-01", december, "Claims automation", "Example returns", "supports");
+  await rated("Claims automation", december, "Example returns", { kind: "opportunity", type: "Enterprise use", levels: [3, 2, 1, 3], need: "return" });
+  await rated("Voice agent", december, "Example service", { kind: "opportunity", type: "New capability", levels: [3, 1, 1, 1], need: "customers" });
   await updateOutlooks(db, "2026-12-01");
   await addPageTexts(db, "2026-12-01", december, themes, [
     { theme: "Example agents", month: "2026-10-01", name: "Example platform", state: "happened", what: "A made-up vendor widened its agent platform." },

@@ -1,40 +1,36 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Outside } from "../../components/marks.tsx";
+import { Clouds, Foot, Header, Thread } from "../../components/shell.tsx";
 import { Radar } from "../../components/radar.tsx";
 import { Takeaways } from "../../components/takeaways.tsx";
+import { getSignals } from "../../lib/read-signals.ts";
+import { byImportance, isJudged, toneOf } from "../../lib/signals.ts";
 import { ringOf } from "../../lib/radar.ts";
 import { getRadar } from "../../lib/read-radar.ts";
 import { requireOwner } from "../../lib/require-owner.ts";
 import { count, fullDate, monthYear } from "../../lib/words.ts";
+import "../omr.css";
 import "./radar.css";
 
 export const metadata: Metadata = { title: "On My Radar" };
 
-const MENU = [["/radar", "Radar", "The big picture"], ["/map", "Signals", "News and proof behind it"], ["/ideas", "Ideas", "What you could build"], ["/skills", "Skills", "What to learn next"]] as const;
-
 export default async function RadarPage() {
   await requireOwner();
-  const data = await getRadar();
-  const header = (
-    <header className="w top1">
-      <h1><span className="sf">On My Radar</span><Ping /></h1>
-      <nav aria-label="Main">
-        {MENU.map(([to, name, what]) => <Link key={to} href={to} prefetch={false} aria-current={to === "/radar" ? "page" : undefined}><span>{name}</span><small>{what}</small></Link>)}
-        <Link href="/desk" prefetch={false}><span>Desk</span><small>For the owner</small></Link>
-      </nav>
-    </header>
-  );
+  const [data, all] = await Promise.all([getRadar(), getSignals()]);
+  const header = <Header here="/radar" />;
   if (!data) return <div className="omr"><main><section className="op" data-scene="done">{header}<p className="w empty">No theme has been added yet.</p></section></main></div>;
 
-  const { themes, takeaways, signals, areas } = data;
+  const { themes, takeaways, areas } = data;
+  const signals = (all?.signals ?? []).filter((s) => s.fresh).filter(isJudged).sort(byImportance).slice(0, 3);
+  const moves = (all?.signals ?? []).filter((s) => s.type === "Competitor move").slice(0, 6);
   const byId = new Map(themes.map((t) => [t.id, t]));
   const early = themes.filter((t) => !t.outlooks.at(-1)?.enough);
   return (
     <div className="omr">
       <main>
         <Radar data={data} header={header} />
-        <div className="dusk" aria-hidden="true"><Thread /></div>
+        <Clouds from="#263140" line />
 
         {early.length > 0 && (
           <section className="w block">
@@ -57,35 +53,49 @@ export default async function RadarPage() {
               <p>A signal is one thing that happened or was measured, such as a product launch or a study.</p>
               <p>A signal that supports our prediction moves its theme closer to the centre. One that goes against it moves the theme out. Stronger proof moves it further.</p>
               <p>Read the takeaway for your role, then <Link href="/ideas" prefetch={false}>choose an idea</Link> or <Link href="/skills" prefetch={false}>a skill to learn</Link>.</p>
+              <p className="phone-only">Themes join and leave as the evidence changes.</p>
             </div>
           </details>
         </section>
 
-        <div className="dusk up" aria-hidden="true"><Thread /></div>
+        <Clouds from="#07090c" up line />
         <section className="night"><div className="w">
           <p className="sf lead small">So what should you do about it?</p>
           <h2>Takeaways</h2>
           <p className="under1">One thing to do this month, by role</p>
           <Takeaways takeaways={takeaways.map((t) => ({ ...t, theme: byId.get(t.theme_id)?.short_name ?? "" }))} />
         </div></section>
-        <div className="dusk" aria-hidden="true"><Thread /></div>
+        <Clouds from="#263140" line />
 
         {signals.length > 0 && (
           <section className="w block">
             <p className="sf lead small">Here is the evidence behind it.</p>
             <h2>Signals this month</h2>
-            <p className="under1">The strongest news and proof in {monthYear(data.month)}</p>
+            <p className="under1">The strongest news and proof in {monthYear(all!.month)}</p>
             <div className="cards">{signals.map((s) => {
-              const t = byId.get(s.theme_id);
-              return t && (
+              const theme = byId.get(s.themes[0] ?? "");
+              return (
                 <article key={s.id}>
-                  <p className="tag"><i style={{ background: `var(--${t.area_id}-ink)` }} />{t.short_name}</p>
-                  <h3>{s.finding}</h3>
-                  <p>{s.direction === "supports" ? "Supports our prediction, so it pulls the dot closer." : s.direction === "contradicts" ? "Goes against our prediction, so it pushes the dot out." : "Useful to know, but it moves nothing."}</p>
-                  <p className="quiet">{s.url ? <Outside href={s.url}>{s.publisher}</Outside> : s.publisher}, {fullDate(s.published)}</p>
+                  {theme && <p className="tag"><i style={{ background: `var(--${theme.area_id}-ink)` }} />{theme.short_name}</p>}
+                  <h3><Link href={`/signals?signal=${s.id}`} prefetch={false}>{s.name}</Link></h3>
+                  <p>{s.fact}</p>
+                  <p className="quiet">{all!.rules.words[s.rating.level].name}{toneOf(s) === "gold" ? ", gold" : ""}. {s.for[0] && <>Source: {s.for[0].url ? <Outside href={s.for[0].url}>{s.for[0].publisher}</Outside> : s.for[0].publisher}</>}</p>
                 </article>
               );
             })}</div>
+            <p className="mid"><Link className="pill dark" href="/signals" prefetch={false}>See all signals</Link></p>
+          </section>
+        )}
+
+        {moves.length > 0 && (
+          <section className="w block">
+            <Thread />
+            <p className="sf lead small">And here is who is acting on it.</p>
+            <h2>Market moves</h2>
+            <p className="under1">What consulting and CRM firms changed</p>
+            <div className="cards">{moves.map((s) => (
+              <article key={s.id}><h3><Link href={`/signals?signal=${s.id}`} prefetch={false}>{s.name}</Link></h3><p>{s.fact}</p>{s.for[0] && <p className="quiet">{s.for[0].url ? <Outside href={s.for[0].url}>{s.for[0].publisher}</Outside> : s.for[0].publisher}{s.for[0].date && `, ${fullDate(s.for[0].date)}`}</p>}</article>
+            ))}</div>
           </section>
         )}
 
@@ -99,19 +109,7 @@ export default async function RadarPage() {
           </details>
         </section>
       </main>
-      <footer className="w foot"><p>Text on this site is written by AI. Chances are our own estimates, not facts.</p></footer>
+      <Foot>Chances are our own estimates, not facts.</Foot>
     </div>
   );
 }
-
-/** The green guide line. Its dot travels down as the page scrolls; without motion the line is simply there. */
-const Thread = () => <span className="thread" aria-hidden="true"><i /></span>;
-
-const Ping = () => (
-  <svg className="ping" viewBox="0 0 200 152" aria-hidden="true">
-    <path d="M169.3 94.3A70 70 0 0 0 30.7 94.3M193.5 94.2A94 94 0 0 0 6.5 94.2" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" />
-    <path d="M50 104a50 50 0 0 1 100 0v28q0 16-16 16h-68q-16 0-16-16z" fill="#fff" />
-    <ellipse cx="94" cy="88" rx="7.5" ry="13" fill="#05070a" /><ellipse cx="125" cy="88" rx="7.5" ry="13" fill="#05070a" />
-    <circle cx="152.6" cy="26.1" r="16" fill="#4be3a4" stroke="#05070a" strokeWidth="8" paintOrder="stroke" />
-  </svg>
-);

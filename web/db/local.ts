@@ -16,8 +16,8 @@ const { db, close } = await connect(undefined, folder);
 await migrate(db);
 if (kind === "sample") await loadSample(db);
 else {
-  const [trial, radar] = ["trial", "radar"].map((name) => JSON.parse(readFileSync(new URL(`../../private/${name}.json`, import.meta.url), "utf8")));
-  await loadTrial(db, trial, radar);
+  const [trial, radar, ratings] = ["trial", "radar", "ratings"].map((name) => JSON.parse(readFileSync(new URL(`../../private/${name}.json`, import.meta.url), "utf8")));
+  await loadTrial(db, trial, radar, ratings);
 }
 const { rows } = await db.query("select status::text, label::text, count(*)::int as n from pilot.items group by 1, 2 order by 1, 2");
 console.table(rows);

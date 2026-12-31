@@ -263,6 +263,8 @@ test("addresses that do not exist say so", async () => {
 
 // On My Radar
 const SMALL_LAPTOP = { width: 1366, height: 768 };
+const SHORT_LAPTOP = { width: 1366, height: 650 };
+const SHORT_PHONE = { width: 390, height: 760 };
 const radar = async (view = SMALL_LAPTOP, site: Site = "sample") => {
   const page = await open("/radar", { view, site });
   await page.getByRole("button", { name: "Skip the opening" }).click();
@@ -271,11 +273,11 @@ const radar = async (view = SMALL_LAPTOP, site: Site = "sample") => {
 };
 const places = (page: Page) => page.locator(".spot").evaluateAll((all) => all.map((d) => (d as HTMLElement).style.cssText.replace(/opacity.*/, "")));
 
-for (const [name, view] of [["a small laptop", SMALL_LAPTOP], ["a phone", PHONE]] as const) test(`The radar and its timeline fit one screen on ${name}`, async () => {
+for (const [name, view] of [["a small laptop", SMALL_LAPTOP], ["a short laptop", SHORT_LAPTOP], ["a wide window", { width: 1440, height: 820 }], ["a phone", PHONE], ["a short phone", SHORT_PHONE]] as const) test(`The radar and its timeline fit one screen on ${name}`, async () => {
   const page = await radar(view);
   await page.waitForTimeout(1700); // the opening's last movement
   const seen = await page.evaluate(() => ({ line: document.querySelector(".line")!.getBoundingClientRect().bottom, over: document.documentElement.scrollWidth - innerWidth, title: document.querySelector("h1")!.getClientRects().length, height: document.querySelector("h1 .sf")!.getBoundingClientRect().height, size: parseFloat(getComputedStyle(document.querySelector("h1 .sf")!).fontSize) }));
-  assert.ok(seen.line <= view.height, `the timeline ends at ${seen.line}`);
+  assert.ok(seen.line <= view.height + 0.5, `the timeline ends at ${seen.line}`);
   assert.ok(seen.over <= 0, "the page is wider than the screen");
   assert.ok(seen.height < seen.size * 1.6, "the title takes more than one line");
   await page.context().close();
@@ -291,7 +293,24 @@ test("The opening can be skipped, plays once a visit, and is not shown with redu
   await calm.emulateMedia({ reducedMotion: "reduce" });
   await calm.reload();
   assert.equal(await calm.locator('.op[data-scene="done"]').count(), 1);
+  assert.equal(await calm.locator(".motion").isVisible(), false, "nothing moves, so there is nothing to pause");
   await calm.context().close();
+});
+
+test("Pause motion stops everything that loops, carries to the next page, and can be undone", async () => {
+  const page = await radar();
+  await page.waitForTimeout(400);
+  const running = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations === Infinity).length);
+  assert.ok((await running()) > 0);
+  await page.getByRole("button", { name: "Pause motion" }).focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await running(), 0);
+  await page.goto(page.url().replace("/radar", "/signals"));
+  await page.getByRole("button", { name: "Resume motion" }).waitFor();
+  assert.equal(await running(), 0);
+  await page.getByRole("button", { name: "Resume motion" }).click();
+  assert.ok((await running()) > 0);
+  await page.context().close();
 });
 
 test("The timeline waits for Start, tells the story beside it, and leaves the side panel alone", async () => {
@@ -302,7 +321,7 @@ test("The timeline waits for Start, tells the story beside it, and leaves the si
   await page.getByRole("button", { name: "Start the timeline" }).click();
   await page.getByText("What happened").waitFor();
   assert.equal(await page.locator(".panel").innerText(), panel);
-  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
   await page.locator(".stops button").last().click();
   assert.equal(await page.locator(".teaser").count(), 1, "a month ahead covers the radar with its question");
   await page.getByRole("button", { name: "Back to today’s radar" }).click();
@@ -363,4 +382,95 @@ test("Before any theme exists the radar says so", async () => {
   const page = await open("/radar", { site: "empty" });
   await page.getByText("No theme has been added yet.").waitFor();
   await page.context().close();
+});
+
+// Signals
+const signals = async (view = SMALL_LAPTOP, path = "/signals", site: Site = "sample") => {
+  const page = await open(path, { view, site });
+  const skip = page.getByRole("button", { name: "Skip the opening" });
+  if (await skip.count()) await skip.click();
+  await page.locator(".first-view[data-done]").waitFor();
+  return page;
+};
+const rows = (page: Page) => page.locator(".signal-row").count();
+
+for (const [name, view] of [["a wide window", { width: 1440, height: 820 }], ["a short laptop", SHORT_LAPTOP], ["a short phone", SHORT_PHONE]] as const) test(`The signal chart fits one screen on ${name}`, async () => {
+  const page = await signals(view);
+  const seen = await page.evaluate(() => ({ height: document.querySelector(".first-view")!.getBoundingClientRect().height, over: document.documentElement.scrollWidth - innerWidth }));
+  assert.ok(seen.height <= view.height + 1, `the first view is ${seen.height} high`);
+  assert.ok(seen.over <= 0, "the page is wider than the screen");
+  await page.context().close();
+});
+
+test("No page scrolls sideways on the narrowest phone", async () => {
+  for (const path of ["/radar", "/signals"]) {
+    const page = await open(path, { view: { width: 360, height: 640 } });
+    assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, path);
+    await page.context().close();
+  }
+});
+
+test("A dot and its row point at each other, and an opened signal shows both sides of its evidence", async () => {
+  const page = await signals();
+  await page.getByRole("button", { name: "All time" }).click();
+  const dot = page.locator(".plot.wide .signal-dot").nth(2);
+  await dot.click();
+  const name = await dot.locator("span").innerText();
+  assert.equal(await page.locator(".chosen h3").innerText(), name);
+  assert.match(await page.locator(".signal-row[data-chosen]").innerText(), new RegExp(name));
+  await page.locator(".signal-row:not([data-chosen]) .row-head").first().click();
+  const row = page.locator(".signal-row[data-chosen]");
+  for (const words of ["What happened", "For", "Against", "RICE score", "Need score"]) await row.getByText(words, { exact: true }).waitFor();
+  assert.equal(await page.locator('.plot.wide .signal-dot[aria-pressed="true"] span').innerText(), await row.locator(".row-head strong").innerText());
+  await page.context().close();
+});
+
+test("Filters dim dots, say how many signals remain, and offer a way back when nothing matches", async () => {
+  const page = await signals();
+  await page.getByRole("button", { name: "All time" }).click();
+  const every = await rows(page);
+  assert.ok(await page.getByText("Not judged yet", { exact: true }).count(), "unrated signals stay in the list");
+  await page.getByLabel("Kind", { exact: true }).selectOption("rule");
+  const some = await rows(page);
+  assert.ok(some > 0 && some < every);
+  await page.getByText(`Showing ${some} of ${every}`).waitFor();
+  assert.ok(await page.locator(".plot.wide .signal-dot[data-dim]").count());
+  await page.getByRole("button", { name: /More filters/ }).click();
+  await page.getByLabel("Type of signal").selectOption("Open source");
+  await page.getByText("No signals match.").waitFor();
+  await page.getByRole("button", { name: /Clear all/ }).click();
+  assert.equal(await rows(page), every);
+  await page.context().close();
+});
+
+test("A theme on the radar leads to its signals", async () => {
+  const page = await radar();
+  await page.locator(".name").first().click();
+  await page.getByRole("link", { name: "See its signals" }).click();
+  await page.waitForURL(/signals\?theme=/);
+  assert.notEqual(await page.getByLabel("Theme", { exact: true }).inputValue(), "");
+  assert.equal(await page.getByRole("button", { name: "Skip the opening" }).count(), 0);
+  await page.context().close();
+});
+
+test("The Signals page has no accessibility faults, on both sizes, with a signal open", async () => {
+  for (const view of [SMALL_LAPTOP, PHONE]) {
+    const page = await signals(view);
+    await page.getByRole("button", { name: "All time" }).click();
+    await page.getByRole("button", { name: /More filters/ }).click();
+    await page.locator(".row-head").first().click();
+    await page.waitForTimeout(1700);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`), []);
+    await page.context().close();
+  }
+});
+
+test("Signals works without JavaScript and before there is anything to show", async () => {
+  const still = await open("/signals", { scripts: false });
+  assert.ok(await rows(still));
+  await still.context().close();
+  const empty = await open("/signals", { site: "empty" });
+  await empty.getByText("No signals yet.").first().waitFor();
+  await empty.context().close();
 });

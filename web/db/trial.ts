@@ -2,6 +2,7 @@
 // this Mac except into the owner's own private database. Scores are marked as trial scores.
 import { add, addScore, fillEmpty } from "./fill.ts";
 import type { Db } from "./migrate.ts";
+import { addRating, addRatingVersions, type NewRating } from "./rating.ts";
 import { addPageTexts, addTheme, addVersions, updateOutlooks, type NewMilestone, type NewTakeaway, type NewTheme } from "./radar.ts";
 
 type Row = Record<string, any>;
@@ -12,17 +13,30 @@ export type Trial = {
 /** The approved themes, from private/radar.json. */
 export type TrialRadar = { month: string; themes: NewTheme[]; milestones: NewMilestone[]; takeaways: NewTakeaway[] };
 
-export const loadTrial = (db: Db, trial: Trial, radar?: TrialRadar) => fillEmpty(db, async (database) => {
-  const run = await fill(database, trial);
+/** How each development was judged when the rule was agreed, by its key in trial.json. From private/ratings.json. */
+export type TrialRatings = Record<string, Pick<NewRating, "kind" | "type" | "levels" | "need" | "blind"> & { theme: string; fact: string; what: string; actions: string[]; function: string; industry: string; region: string }>;
+
+export const loadTrial = (db: Db, trial: Trial, radar?: TrialRadar, ratings: TrialRatings = {}) => fillEmpty(db, async (database) => {
+  const { run, ids } = await fill(database, trial);
   if (!radar) return;
   await addVersions(database);
   const themes = new Map<string, string>();
   for (const theme of radar.themes) themes.set(theme.short, (await addTheme(database, radar.month, theme)).theme);
+  await addRatingVersions(database);
+  for (const [key, r] of Object.entries(ratings)) {
+    const item = ids.get(key) ?? fail(`Nothing is called ${key}`);
+    const known = async (sql: string) => (await database.query(sql, [item])).rows.map((row) => Object.values(row)[0] as string);
+    await addRating(database, { ...r, item, run, themes: [themes.get(r.theme) ?? fail(`No theme is called ${r.theme}`)], evidence: await known("select id from tracker.evidence where item_id = $1") });
+    await database.query("update tracker.item set functions = $2, industries = $3, regions = $4 where id = $1", [item, [r.function], [r.industry], [r.region]]);
+    const written = await known("select kind from tracker.text_block where item_id = $1");
+    const texts = { finding: r.fact, what_happened: r.what, action_consultant: r.actions[0], action_engineer: r.actions[1], action_student: r.actions[2] };
+    for (const [kind, body] of Object.entries(texts)) if (body && !written.includes(kind)) await add(database, "text_block", { item_id: item, run_id: run, kind, body, claims_checked_at: trial.checked, live_at: trial.checked });
+  }
   await updateOutlooks(database, radar.month);
   await addPageTexts(database, radar.month, run, themes, radar.milestones, radar.takeaways);
 });
 
-async function fill(db: Db, { month, checked, ...trial }: Trial): Promise<string> {
+async function fill(db: Db, { month, checked, ...trial }: Trial): Promise<{ run: string; ids: Map<string, string> }> {
   const run = await add(db, "run", { kind: "owner", covers_month: month, started_on: checked, cap_cents: 0, state: "finished", step: "Trial records from the approved screens" });
   for (const source of trial.sources) await add(db, "source", source);
   const lane = Object.fromEntries(trial.sources.map((s) => [s.id, s.lane]));
@@ -77,7 +91,7 @@ async function fill(db: Db, { month, checked, ...trial }: Trial): Promise<string
   for (const { on, ...idea } of trial.ideas) await write("idea", "idea_id", on, idea);
   for (const s of trial.skills) await write("skill", "skill_id", s.on, { topic: s.topic, name: s.name, what_was_found: s.found, first_step: s.step });
   for (const option of trial.learning) await add(db, "learning_option", { ...option, last_checked: checked });
-  return run;
+  return { run, ids };
 }
 
 function fail(message: string): never {

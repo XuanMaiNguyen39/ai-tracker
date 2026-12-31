@@ -1,50 +1,30 @@
 "use client";
 // The top of the Radar page: the opening, the radar with its side panel, and the timeline.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { angle, CENTRE, distance, EDGE, names, outlookAt, point, ringOf, RINGS, type Radar as Data, type Theme } from "../lib/radar.ts";
 import { fullDate, monthYear, shortMonth } from "../lib/words.ts";
+import { calm, useOpening } from "./motion.tsx";
+import { Sky } from "./shell.tsx";
 
 const LINES = ["New technology arrives every day.", "Most of it is noise.", "We listen for the signals that matter."];
-const WORDS_MS = 7800;
-const OPENING_MS = 9800;
-const STOP_MS = 5600;
-const SEEN = "radar-opening";
-const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-type Scene = "words" | "radar" | "done";
+// The words, then the dots gather, then the names, the menu, the side panel and the timeline.
+const OPENING = [8300, 10000, 12200, 13800, 15000];
+const STOP_MS = 5000;
 
 export function Radar({ data, header }: { data: Data; header: ReactNode }) {
   const { areas, themes, stops, today, needed } = data;
-  const [scene, setScene] = useState<Scene>("done");
+  const opening = useOpening("radar-opening", OPENING);
+  const scene = opening.done ? "done" : opening.step === 0 ? "words" : "radar";
   const [chosen, setChosen] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const [area, setArea] = useState<string | null>(null);
   const [stop, setStop] = useState<number | null>(null); // nothing is chosen until the visitor presses Start
   const [playing, setPlaying] = useState(false);
-  const timers = useRef<number[]>([]);
   const help = useRef<HTMLDialogElement>(null);
   const track = useRef<HTMLDivElement>(null);
 
-  const finish = () => { timers.current.forEach(clearTimeout); timers.current = []; setScene("done"); };
-  const open = () => {
-    finish();
-    setPlaying(false);
-    if (calm()) return;
-    setScene("words");
-    timers.current = [window.setTimeout(() => setScene("radar"), WORDS_MS), window.setTimeout(finish, OPENING_MS)];
-  };
-  useBeforePaint(() => {
-    let seen = true;
-    try { seen = sessionStorage.getItem(SEEN) === "1"; sessionStorage.setItem(SEEN, "1"); } catch { /* storage is off, so the page simply starts finished */ }
-    if (!seen) open();
-    return () => timers.current.forEach(clearTimeout);
-  }, []);
-  useEffect(() => {
-    if (scene === "done") return;
-    const moved = () => { if (scrollY > 60) finish(); };
-    addEventListener("scroll", moved, { passive: true });
-    return () => removeEventListener("scroll", moved);
-  }, [scene]);
+  const replay = () => { setPlaying(false); opening.play(); };
 
   // Each stop holds long enough to read, then the next one follows. It ends on today.
   useEffect(() => {
@@ -71,15 +51,15 @@ export function Radar({ data, header }: { data: Data; header: ReactNode }) {
   const started = stop !== null;
 
   return (
-    <section className="op" data-scene={scene} data-playing={playing || undefined}>
-      <Stars />
+    <section className="op" data-scene={scene} data-step={opening.step} data-playing={playing || undefined}>
+      <Sky />
       <div className="says" aria-hidden="true">{scene === "words" && LINES.map((line) => <p key={line} className="sf">{line}</p>)}</div>
       {header}
       <div className="w first">
         <div className="bar1">
           <p className="intro">Big tech changes, and how likely they are</p>
           <button type="button" className="pill white" onClick={() => help.current?.showModal()}>How to read it</button>
-          <button type="button" className="pill skipper" onClick={() => (scene === "done" ? open() : finish())}>{scene === "done" ? "Replay the opening" : "Skip the opening"}</button>
+          <button type="button" className="pill skipper" onClick={() => (opening.done ? replay() : opening.finish())}>{scene === "done" ? "Replay the opening" : "Skip the opening"}</button>
           <div className="areas" role="group" aria-label="Show one area">
             <button type="button" className="pill" aria-pressed={!area} onClick={() => setArea(null)}>All themes</button>
             {areas.map((a) => <button key={a.id} type="button" className="pill" aria-pressed={area === a.id} title={a.question} onClick={() => { setArea(a.id); if (theme && theme.area_id !== a.id) choose(null); }}><i style={{ background: colour(a.id) }} />{a.name}</button>)}
@@ -96,7 +76,7 @@ export function Radar({ data, header }: { data: Data; header: ReactNode }) {
             </label>
             <div className="panel" aria-live="polite">
               {!theme ? (
-                <div className="invite"><h2>Pick a dot</h2><p>Each dot is a big change in technology. Click one to see how likely it is, and why.</p></div>
+                <div className="invite"><h2>Pick a dot</h2><p>Each dot is a big change in technology. Click one to see how likely it is, and why.</p><p className="joining">Themes join and leave as the evidence changes.</p></div>
               ) : (
                 <>
                   <button type="button" className="pill close" onClick={() => choose(null)}>Close</button>
@@ -111,7 +91,7 @@ export function Radar({ data, header }: { data: Data; header: ReactNode }) {
                       {latest(theme)?.enough && latest(theme)!.low !== latest(theme)!.high && <p><strong>Likely range:</strong> {latest(theme)!.low}% to {latest(theme)!.high}%, if our weights are a little wrong or a signal is.</p>}
                     </div>
                   ) : <p>{theme.in_plain_words}</p>}
-                  <button type="button" className="under" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Show less" : "How is this decided?"}</button>
+                  <div className="ways"><button type="button" className="under" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Show less" : "How is this decided?"}</button><Link className="pill white" href={`/signals?theme=${theme.id}`} prefetch={false}>See its signals</Link></div>
                 </>
               )}
             </div>
@@ -200,7 +180,6 @@ export function Radar({ data, header }: { data: Data; header: ReactNode }) {
           </div>
           {playing && <i className="progress" key={now.key} aria-hidden="true" />}
         </section>
-        <p className="changing">Themes join and leave as the evidence changes.</p>
       </div>
 
       <dialog ref={help} className="help" aria-labelledby="help" onClick={(e) => { if (e.target === help.current) help.current.close(); }}>
@@ -248,10 +227,4 @@ function AreaName({ number, name, colour, dim }: { number: number; name: string;
   const r = under ? EDGE + 27 : EDGE + 13;
   const [a, b] = under ? [point(to, r), point(from, r)] : [point(from, r), point(to, r)];
   return <><path id={`area-${number}`} d={`M${a.x} ${a.y}A${r} ${r} 0 0 ${under ? 0 : 1} ${b.x} ${b.y}`} fill="none" /><text className="areaname" fill={colour} opacity={dim ? 0.25 : 1}><textPath href={`#area-${number}`} startOffset="50%" textAnchor="middle">{name}</textPath></text></>;
-}
-
-/** A quiet night sky. The places come from a fixed sum, so the server and the browser draw the same one. */
-function Stars() {
-  const at = (n: number, k: number) => (((Math.sin(n * k) * 43758.5453) % 1) + 1) % 1;
-  return <svg className="stars" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">{Array.from({ length: 150 }, (_, n) => <circle key={n} cx={Math.round(at(n + 1, 12.9898) * 1600)} cy={Math.round(at(n + 1, 78.233) * 900)} r={n % 9 ? 0.7 : 1.3} opacity={n % 9 ? 0.4 : 0.7} />)}</svg>;
 }
