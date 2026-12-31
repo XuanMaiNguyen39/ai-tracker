@@ -257,7 +257,7 @@ test("quotes stay with the owner, and the pipeline sees only saved notes", async
 
 test("a reader role reaches views only, and sees no private field", async () => {
   const tables = (await all("select table_name from information_schema.tables where table_schema = 'tracker'")).map((t) => t.table_name);
-  assert.equal(tables.length, 32);
+  assert.equal(tables.length, 47);
   for (const role of ["reader", "public_reader"]) for (const table of tables) await refused(role, `select from tracker.${table}`, DENIED);
   for (const view of ["items", "sources"]) await refused("public_reader", `select from pilot.${view}`, DENIED);
   for (const role of ["reader", "public_reader"]) await refused(role, `insert into ${role === "reader" ? "pilot" : "public_site"}.finds (title) values ('x')`, /permission denied|cannot insert/);

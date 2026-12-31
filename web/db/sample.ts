@@ -4,10 +4,22 @@
 import assert from "node:assert/strict";
 import { add, addScore, fillEmpty } from "./fill.ts";
 import type { Db } from "./migrate.ts";
+import { addPageTexts, addTheme, addVersions, updateOutlooks, type NewTheme } from "./radar.ts";
 
 const NUMBERS = [..."12345"].map(Number);
 
 export const loadSample = (db: Db) => fillEmpty(db, fill);
+
+const five = [1, 2, 3, 4, 5].map((n) => `Example origin ${n}`);
+const sampleTheme = (area: NewTheme["area"], place: number, short: string, outlook: number, counted = five): NewTheme => ({
+  area, place, name: `${short} (made up)`, short, meaning: "A made-up change, for testing the page.", joined: "Example reason for following it.", question: "What would you do about this example?", counted,
+  claim: { wording: `By the end of 2027, the made-up measure for ${short} reaches its line.`, plain: "We expect the made-up measure to reach its line.", reading: "The last reading of 2027", threshold: "Example line", by: "Example Research", ends: "2027-12-31", outlook, reasons: "Example reasons." },
+});
+const THEMES = [
+  sampleTheme("people", 1, "Example skills", 0.65), sampleTheme("people", 3, "Example rules", 0.7, five.slice(0, 2)),
+  sampleTheme("business", 1, "Example returns", 0.55), sampleTheme("business", 4, "Example service", 0.5),
+  sampleTheme("technology", 2, "Example agents", 0.6), sampleTheme("technology", 5, "Example models", 0.3),
+];
 
 type Item = {
   name: string; title: string; on: string; org: string; topic: string; news: string; do: string; for: string;
@@ -47,7 +59,7 @@ async function fill(db: Db) {
     const from = await origin(source, runId, "Example document", published);
     return add(db, "evidence", {
       item_id: item, source_id: source, run_id: runId, ...from, supporting_passage: "document_id" in from ? "A made-up passage." : null,
-      url: link(source, "evidence"), published, checked: published, direction: "supports", check_result: "passed", ...more,
+      url: link(source, "evidence"), published, checked: published, direction: "supports", check_result: "passed", proof: source === "example-vendor" ? 1 : 3, ...more,
     });
   };
 
@@ -129,6 +141,20 @@ async function fill(db: Db) {
   const firmA = await finding("example-firm-a", octoberReading, "2026-10-20", { firm: "Northwind Advisory", topic: "enterprise_value", figure: "39", unit: "percent", finding: "Few firms in this made-up survey saw profit rise", meaning: "Use is ahead of results", sample: "1,000 example leaders" });
   const research = await finding("example-research", october, "2026-10-12", { firm: "Example Research", topic: "software_it", figure: "14", unit: "percent", finding: "Made-up study of support teams", meaning: "New staff gain most", sample: "5,000 example staff" });
   await writeUp("2026-10-01", october, Object.values(ids), [research, firmA]);
+  await addVersions(db);
+  const themes = new Map<string, string>();
+  const claims = new Map<string, string>();
+  for (const theme of THEMES) {
+    const made = await addTheme(db, "2026-10-01", theme);
+    themes.set(theme.short, made.theme);
+    claims.set(theme.short, made.claim);
+  }
+  /** Lets the newest evidence about one development bear on a theme. */
+  const signal = async (month: string, runId: string, item: string, theme: string, direction: string) => {
+    const { rows } = await db.query("select id, revision, direction, proof from tracker.evidence where item_id = $1 order by made_at desc, id desc limit 1", [idOf(item)]);
+    await add(db, "signal", { claim_id: claims.get(theme), evidence_id: rows[0]!.id, evidence_revision: rows[0]!.revision, origin_id: await add(db, "origin_group", { what: `Example study of ${item}` }), issue_id: month, run_id: runId, direction, bearing: "direct", vendor: rows[0]!.proof === 1 });
+  };
+  await updateOutlooks(db, "2026-10-01");
   await db.query("select tracker.freeze_issue('2026-10-01', $1)", [JSON.stringify([{ publisher: "Fabrikam Partners", why: "not read this month" }])]);
 
   // November: one label rises, one falls, one item is archived, one Gold candidate is held.
@@ -150,6 +176,9 @@ async function fill(db: Db) {
   const platform = await finding("example-platform", november, "2026-11-20", { firm: "Example Gateway", topic: "models_agents", figure: "62", unit: "percent", finding: "Open models grew on this made-up gateway", meaning: "Adoption, not business results", about_itself: true, data_covered: "Requests from its own customers over a year", publisher_interest: "It sells the gateway it measured" });
   const firmB = await finding("example-firm-b", novemberReading, "2026-11-18", { firm: "Fabrikam Partners", topic: "skills_careers", figure: "70", unit: "percent", finding: "Most leaders in this made-up survey plan training", meaning: "Skills are the next limit", sample: "600 example leaders" });
   await writeUp("2026-11-01", november, [idOf("Helpdesk assistants"), idOf("Agent platform"), idOf("Record-keeping rule"), idOf("Contract review")], [platform, firmB]);
+  await signal("2026-11-01", november, "Agent platform", "Example agents", "supports");
+  await signal("2026-11-01", november, "Service agent reversal", "Example service", "contradicts");
+  await updateOutlooks(db, "2026-11-01");
   await db.query("select tracker.freeze_issue('2026-11-01')");
   await add(db, "correction", { issue_id: "2026-11-01", record_type: "item", record_id: idOf("Record-keeping rule"), original: "Companies must keep records of automated decisions.", replacement: "Large companies must keep records of automated decisions.", reason: "The rule covers large companies only", made_on: "2026-12-05" });
 
@@ -161,6 +190,17 @@ async function fill(db: Db) {
   await add(db, "alert", { item_id: idOf("Reasoning model"), run_id: alert, event: "new_capability", what_is_unknown: "No one outside the maker has tested it." });
   await add(db, "item", { run_id: december, title: "A link waiting to be checked", owner_note: "Example note from the owner" });
   await writeUp("2026-12-01", december, [idOf("Helpdesk assistants"), idOf("Claims automation"), idOf("Voice agent")], [platform, firmA]);
+  const fresh = await evidence(idOf("Claims automation"), "example-research", december, "2026-12-14", { finding: "Made-up accounts show the saving lasted a second year", kind: "study", proof: 4 });
+  assert.ok(fresh);
+  await signal("2026-12-01", december, "Claims automation", "Example returns", "supports");
+  await updateOutlooks(db, "2026-12-01");
+  await addPageTexts(db, "2026-12-01", december, themes, [
+    { theme: "Example agents", month: "2026-10-01", name: "Example platform", state: "happened", what: "A made-up vendor widened its agent platform." },
+    { theme: "Example service", month: "2026-11-01", name: "Example reversal", state: "happened", what: "A made-up retailer brought people back to its service team." },
+    { theme: "Example returns", month: "2026-12-01", name: "Example accounts", state: "happened", what: "Made-up accounts showed a saving that lasted." },
+    { theme: "Example agents", month: "2026-12-01", name: "Example model", state: "happened", what: "A made-up maker released a new model.", rank: 2 },
+    { theme: "Example rules", month: "2027-06-01", name: "Example rule", state: "coming", question: "Will the made-up rule arrive on time?", what: "A made-up rule is due to start. We predict no delay." },
+  ], ["consultant", "engineer", "student"].map((reader) => ({ theme: "Example returns", reader, sentence: `Example takeaway for a${reader === "engineer" ? "n" : ""} ${reader}.`, action: "Time one task before and after.", figure: "14%", meaning: "of made-up teams measured a gain.", source: "Example Research, December 2026" })));
   await add(db, "document", { source_id: "example-research", run_id: december, title: "Found but not read", url: "https://research.example.com/unread", published: "2026-12-11", fingerprint: "sample-unread" });
 
   const search = await run("search", "2026-12-09");

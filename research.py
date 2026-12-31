@@ -82,6 +82,7 @@ def files() -> dict[str, str]:
         {"type": "unrestricted"})
     made["agents.json"] = json.dumps({role: {"model": a["model"], "limit_cents": a["limit"], "test_cents": a["test"]}
                                       for role, a in cfg["agents"].items()}, indent=1) + "\n"
+    made["outlook.json"] = json.dumps(cfg["outlook"], indent=1) + "\n"
     return made
 
 

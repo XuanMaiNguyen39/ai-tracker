@@ -32,3 +32,16 @@ never_search:
   - carta.com
   - forbes.com
   - openrouter.ai
+
+# How much one signal can move a theme's outlook. Never edit a version that has been used: add a new one below it.
+# The owner has not approved version 1 yet. The method is on the specification's "Radar method" tab.
+outlook:
+  v1:
+    weights: [1.0, 1.1, 1.3, 1.8, 2.5]  # for Proof 0 to 4: opinion, vendor claim, survey, measured result, independent study
+    indirect: 0.5        # evidence that only hints at the claim: 0.5 means the square root of its weight
+    vendorCeiling: 1.2   # the most all vendor claims together can multiply or divide the odds by in a month
+    monthCeiling: 4      # the same for all signals together
+    lowest: 0.05         # an outlook never goes below this
+    highest: 0.95        # or above this
+    enough: 5            # independent signals needed before an outlook is shown
+    range: {draws: 2000, weaker: 0.5, stronger: 1.5, inside: 0.8}  # the sum is repeated this often with weaker to stronger weights
