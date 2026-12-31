@@ -6,6 +6,8 @@ begin
   grant create on schema desk to desk_actions;
   revoke all on all functions in schema desk from public;
   grant execute on all functions in schema desk to desk;
+  grant usage on schema desk to owner; -- the monthly run closes a month past its time before it starts
+  grant execute on function desk.close_what_is_due() to owner;
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'desk'::regnamespace and pg_get_userbyid(p.proowner) <> 'desk_actions' loop
     execute format('alter function %s owner to desk_actions', f);
   end loop;

@@ -69,7 +69,7 @@ export default async function Map({ searchParams }: { searchParams: Asked }) {
             <tbody>{onMap.map((i) => <tr key={i.id}><th scope="row">{i.short_name}</th><td>{i.result} of 4</td><td>{i.proof} of 4</td><td>{displayPoints(i.points!)}</td><td><Label label={i.label} /></td></tr>)}</tbody>
           </table>
         }
-        empty={<p>Nothing has enough evidence for the map in this issue. <Link href={at("/", issue)} prefetch={false}>See the latest developments</Link></p>}
+        empty={<p>Nothing has enough evidence for the map in this issue. <Link href={at("/old", issue)} prefetch={false}>See the latest developments</Link></p>}
       />
     </Page>
   );

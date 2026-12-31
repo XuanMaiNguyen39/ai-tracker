@@ -17,7 +17,7 @@ type Site = keyof typeof PORTS;
 const LAPTOP = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 844 };
 const SMALLEST = { width: 320, height: 640 };
-const PAGES = ["/", "/map", "/items/ITEM-0001", "/items/ITEM-0008", "/search", "/search?q=nothing-like-this", "/desk", "/desk?step=read", "/desk?step=review", "/desk?step=review&tab=chances", "/desk?step=review&tab=themes", "/desk?step=review&tab=finds", "/desk?step=finish", "/desk/sources", "/desk/sources?how=you&open=example-firm-a", "/desk/sources?q=example"];
+const PAGES = ["/old", "/map", "/items/ITEM-0001", "/items/ITEM-0008", "/search", "/search?q=nothing-like-this", "/desk", "/desk?step=read", "/desk?step=review", "/desk?step=review&tab=chances", "/desk?step=review&tab=themes", "/desk?step=review&tab=finds", "/desk?step=finish", "/desk/sources", "/desk/sources?how=you&open=example-firm-a", "/desk/sources?q=example"];
 
 const servers: ChildProcess[] = [];
 let browser: Browser;
@@ -112,7 +112,7 @@ test("pages load without errors and with under 200 KB of browser code, most of i
 });
 
 test("a calendar item opens in place, by keyboard, and its address can be shared", async () => {
-  const page = await open("/");
+  const page = await open("/old");
   const box = page.getByRole("button", { name: /Coding helpers/ });
   await box.focus();
   await page.keyboard.press("Enter");
@@ -156,7 +156,7 @@ test("the map can be read as a table, and scrolling the list marks the matching 
 });
 
 test("the Issue menu opens another month and keeps it on the other pages", async () => {
-  const page = await open("/");
+  const page = await open("/old");
   await page.getByLabel("Issue").selectOption({ label: "October 2026" });
   await page.waitForURL(/issue=2026-10/);
   assert.match(await words(page), /As published on/);
@@ -166,7 +166,7 @@ test("the Issue menu opens another month and keeps it on the other pages", async
 });
 
 test("the content is there without browser code", async () => {
-  const page = await open("/", { scripts: false });
+  const page = await open("/old", { scripts: false });
   assert.match(await words(page), /A testing start-up raises its first round/);
   await done(page);
 });
@@ -177,16 +177,16 @@ const STATES: [name: string, path: string, site: Site, expected: RegExp][] = [
   ["not yet reviewed", "/map", "sample", /Not yet reviewed/],
   ["caution", "/items/ITEM-0004", "sample", /Caution\. The company reversed part of the change\./],
   ["provisional", "/search?q=reasoning", "sample", /A new model plans longer tasks/],
-  ["provisional, with its date", "/?item=ITEM-0013", "sample", /Provisional, found 9 December 2026/],
+  ["provisional, with its date", "/old?item=ITEM-0013", "sample", /Provisional, found 9 December 2026/],
   ["no Gold this month", "/map", "stopped", /No development reached Gold this month\./],
-  ["source not read", "/?issue=2026-10", "sample", /Fabrikam Partners: not read this month\./],
-  ["run stopped", "/", "stopped", /The January 2027 run stopped at this step: read the sources\. Everything already published is still here\./],
+  ["source not read", "/old?issue=2026-10", "sample", /Fabrikam Partners: not read this month\./],
+  ["run stopped", "/old", "stopped", /The January 2027 run stopped at this step: read the sources\. Everything already published is still here\./],
   ["no results", "/search?topic=skills_careers&label=Gold", "sample", /No items match Skills and careers and Gold\. Clear the search and filters/],
-  ["frozen, with its correction", "/?issue=2026-11", "sample", /As published on .* Go to the current month Corrected on 5 December 2026: “Companies must keep/],
-  ["first issue", "/?issue=2026-10", "sample", /This is the first issue, so there is nothing to compare yet\. From November/],
+  ["frozen, with its correction", "/old?issue=2026-11", "sample", /As published on .* Go to the current month Corrected on 5 December 2026: “Companies must keep/],
+  ["first issue", "/old?issue=2026-10", "sample", /This is the first issue, so there is nothing to compare yet\. From November/],
   ["held below Gold", "/items/ITEM-0009", "sample", /held at Promising/],
-  ["nothing recorded", "/", "empty", /Nothing has been added yet\./],
-  ["no database", "/", "none", /The records can’t be reached/],
+  ["nothing recorded", "/old", "empty", /Nothing has been added yet\./],
+  ["no database", "/old", "none", /The records can’t be reached/],
 ];
 for (const [name, path, site, expected] of STATES) {
   test(`state: ${name}`, async () => {
@@ -361,7 +361,7 @@ test("the desk works without browser code, and closing a month needs a tick and 
 });
 
 test("addresses that do not exist say so", async () => {
-  for (const path of ["/?issue=1999-01", "/items/ITEM-9999", "/items/x'--", "/nope"]) {
+  for (const path of ["/old?issue=1999-01", "/items/ITEM-9999", "/items/x'--", "/nope"]) {
     const page = await open(path);
     assert.match(await words(page), /Nothing is here/, path);
     await done(page);

@@ -51,6 +51,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         console.log(p.runs.length ? `${p.documents} documents are waiting, and ${p.withText} have a text to read. At most ${p.most} are read and ${p.scored} items scored.\nIt can spend at most $${(p.limitCents / 100).toFixed(2)}. Nothing has been spent. To start: npm run research -- --yes` : "Nothing is waiting for this month. Collect first: npm run collect");
       } else {
         await migrate(db);
+        await withRole(db, "owner", () => db.query("select desk.close_what_is_due()"));
         const platform = await claude();
         const scores = peoplePassed(new URL("../../runs/calibration/", import.meta.url));
         const s = await withRole(db, "pipeline", () => research(db, month, { platform, today, folder, scores, ...(most && { mostCents: Math.round(Number(most) * 100) }), say: (line) => console.log(line) }));

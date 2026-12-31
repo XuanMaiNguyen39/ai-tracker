@@ -201,6 +201,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     try {
       await migrate(db);
       await withRole(db, "owner", () => syncRegister(db));
+      // A month past its closing time is closed before the next one begins.
+      await withRole(db, "owner", () => db.query("select desk.close_what_is_due()"));
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Auckland" }).format(new Date());
       tidy(folder);
       const setup: Setup = { today, contact: contact || undefined, folder };

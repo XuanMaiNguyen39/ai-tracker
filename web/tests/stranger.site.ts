@@ -36,7 +36,7 @@ before(async () => {
 after(() => server.kill());
 
 const PATHS = [
-  "/", "/map", "/ideas", "/skills", "/desk", "/desk/sources", "/items/ITEM-0001", "/search?q=x", "/icon.svg", "/no-such-page", "/api/x",
+  "/", "/old", "/radar", "/signals", "/themes/x", "/map", "/ideas", "/skills", "/desk", "/desk/sources", "/items/ITEM-0001", "/search?q=x", "/icon.svg", "/no-such-page", "/api/x",
   "/sign-in/x", "/sign-inx", "/auth/callback/x", "/auth/sign-out", "/_next/image?url=x", "/_next/data/x.json", "/favicon.ico",
 ];
 
@@ -88,8 +88,10 @@ test("a made-up answer from Vercel is refused", async () => {
 test("the owner gets in and can sign out", async () => {
   const headers = { cookie: `__Host-session=${await createSession(readSettings(env))}` };
   const home = await visit("/", { headers });
-  assert.equal(home.status, 200);
-  assert.match(await home.text(), /Latest developments/);
+  assert.match(home.headers.get("location") ?? "", /\/radar$/, "My Radar is the first page");
+  const radar = await visit("/radar", { headers });
+  assert.equal(radar.status, 200);
+  assert.match(await radar.text(), /On My Radar/);
   const out = await visit("/auth/sign-out", { method: "POST", headers });
   assert.equal(out.status, 303);
   assert.match(out.headers.get("set-cookie") ?? "", /__Host-session=;.*(Max-Age=0|1970)/i);

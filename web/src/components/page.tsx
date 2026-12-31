@@ -11,7 +11,7 @@ export const at = (path: string, issue: Issue | null, more: Record<string, strin
   return query.size ? `${path}?${query}` : path;
 };
 
-const PAGES = [["/", "Dashboard"], ["/map", "Evidence map"], ["/ideas", "Ideas"], ["/skills", "Skills"]] as const;
+const PAGES = [["/radar", "On My Radar"], ["/old", "First dashboard"], ["/map", "Evidence map"]] as const;
 
 export function Page({ path, issue, children, className = "main", full }: { path: string; issue: Issue | null; children: ReactNode; className?: string; full?: boolean }) {
   return (

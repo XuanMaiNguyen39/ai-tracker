@@ -11,7 +11,7 @@ export type Theme = {
   outlooks: Outlook[];
 };
 export type Milestone = { id: number; theme_id: string; month: string; date_words: string | null; name: string; state: "happened" | "coming" | "missed"; question: string | null; what: string; rank: number };
-export type Stop = { key: string; month: string; words: string | null; coming: boolean; milestones: Milestone[]; /** An outlook was worked out for this month. */ update: boolean };
+export type Stop = { key: string; month: string; words: string | null; coming: boolean; milestones: Milestone[]; /** An outlook was worked out for this month. */ update: boolean; /** A month without a milestone is named by a signal instead. */ signal?: { name: string; what: string } };
 export type Takeaway = { reader: Reader; sentence: string; action: string; figure: string; figure_meaning: string; source_line: string; theme_id: string };
 export type Radar = { areas: Area[]; themes: Theme[]; stops: Stop[]; today: number; takeaways: Takeaway[]; signals: RadarSignal[]; month: string; needed: number };
 export type RadarSignal = { id: number; theme_id: string; direction: "supports" | "contradicts" | "neither"; finding: string; publisher: string; url: string | null; published: string };

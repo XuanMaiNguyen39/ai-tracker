@@ -30,7 +30,7 @@ export default async function ItemPage({ params, searchParams }: { params: Promi
 
   return (
     <Page path="/items" issue={issue}>
-      <Link className="link" style={{ marginTop: -32 }} href={i.on_map ? at("/map", issue, { item: i.id }) : at("/", issue, { item: i.id })} prefetch={false}>{i.on_map ? "Back to the evidence map" : "Back to the dashboard"}</Link>
+      <Link className="link" style={{ marginTop: -32 }} href={i.on_map ? at("/map", issue, { item: i.id }) : at("/old", issue, { item: i.id })} prefetch={false}>{i.on_map ? "Back to the evidence map" : "Back to the dashboard"}</Link>
       <div className="two" style={{ marginTop: 16, alignItems: "start" }}>
         <div>
           <h1>{i.title}</h1>

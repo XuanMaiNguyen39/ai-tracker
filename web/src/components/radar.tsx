@@ -162,7 +162,7 @@ export function Radar({ data, header }: { data: Data; header: ReactNode }) {
                 {stops.map((s, i) => (
                   <button key={s.key} type="button" tabIndex={-1} aria-current={stop === i || undefined} data-coming={s.coming || undefined} onClick={() => go(i)}>
                     <span>{s.words ?? `${shortMonth(s.month)} ${s.month.slice(0, 4)}`}</span>
-                    <b title={s.milestones.map((m) => m.name).join(", ") || undefined}>{s.milestones[0]?.name ?? "Update"}{s.milestones.length > 1 && ` +${s.milestones.length - 1}`}</b>
+                    <b title={s.milestones.map((m) => m.name).join(", ") || s.signal?.name}>{s.milestones[0]?.name ?? s.signal?.name ?? "Update"}{s.milestones.length > 1 && ` +${s.milestones.length - 1}`}</b>
                   </button>
                 ))}
               </div>
@@ -173,7 +173,7 @@ export function Radar({ data, header }: { data: Data; header: ReactNode }) {
               <span className="steps"><button type="button" aria-label="Previous month" onClick={() => go((stop ?? today) - 1)}>◀</button><button type="button" aria-label="Next month" onClick={() => go((stop ?? today) + 1)}>▶</button></span></div>
             {!started ? <p className="sf when">Press Start to watch the year so far, and what we expect next.</p> : (
               <div className="tells" key={now.key}>
-                <p><b>{now.coming ? "What we expect" : "What happened"}</b>{now.milestones.map((m) => m.what).join(" ") || "The monthly update. No single event stood out."}</p>
+                <p><b>{now.coming ? "What we expect" : "What happened"}</b>{now.milestones.map((m) => m.what).join(" ") || (now.signal ? `${now.signal.what.replace(/[.]$/, "")}.` : "The monthly update. No single event stood out.")}</p>
                 <p><b>On the radar</b>{onRadar(data, stop!)}</p>
               </div>
             )}

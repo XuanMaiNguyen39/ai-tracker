@@ -12,6 +12,10 @@ export async function getRadar(): Promise<Radar | null> {
     const milestones = await rows<Milestone>("select m.* from pilot.milestones m join pilot.themes t on t.id = m.theme_id where t.state <> 'retired' order by m.month, m.rank, m.id");
     const updates = new Set<string>(outlooks.map((o) => o.issue_id));
     const stops = makeStops(milestones, updates, issue.month);
+    // A month where nothing stood out takes the name of its newest rated signal, or its newest listed one.
+    const bare = stops.filter((s) => !s.coming && !s.milestones.length);
+    const named = bare.length ? await rows<{ month: string; name: string; what: string }>("select distinct on (month) month, short_name as name, title as what from pilot.items where month = any($1) order by month, rating is null, event_date desc, id desc", [bare.map((s) => s.month)]) : [];
+    for (const s of bare) s.signal = named.find((n) => n.month === s.month);
     return {
       month: issue.month, stops, today: stops.findIndex((s) => s.month === issue.month && !s.coming), needed: 5,
       areas: await rows<Area>("select * from pilot.areas order by sort_order"),
