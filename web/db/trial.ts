@@ -2,6 +2,7 @@
 // this Mac except into the owner's own private database. Scores are marked as trial scores.
 import { add, addScore, fillEmpty } from "./fill.ts";
 import { addIdeas, type NewIdeas } from "./ideas.ts";
+import { addSkills, type NewSkills } from "./skills.ts";
 import type { Db } from "./migrate.ts";
 import { addRating, addRatingVersions, type NewRating } from "./rating.ts";
 import { addPageTexts, addTheme, addVersions, updateOutlooks, type NewMilestone, type NewTakeaway, type NewTheme } from "./radar.ts";
@@ -17,8 +18,8 @@ export type TrialRadar = { month: string; themes: NewTheme[]; milestones: NewMil
 /** How each development was judged when the rule was agreed, by its key in trial.json. From private/ratings.json. */
 export type TrialRatings = Record<string, Pick<NewRating, "kind" | "type" | "levels" | "need" | "blind"> & { theme: string; fact: string; what: string; actions: string[]; function: string; industry: string; region: string }>;
 
-export const loadTrial = (db: Db, trial: Trial, radar?: TrialRadar, ratings: TrialRatings = {}, ideas?: NewIdeas) => fillEmpty(db, async (database) => {
-  const { run, ids } = await fill(database, ideas ? { ...trial, ideas: [] } : trial);
+export const loadTrial = (db: Db, trial: Trial, radar?: TrialRadar, ratings: TrialRatings = {}, ideas?: NewIdeas, skills?: NewSkills) => fillEmpty(db, async (database) => {
+  const { run, ids } = await fill(database, { ...trial, ...(ideas ? { ideas: [] } : {}), ...(skills ? { skills: [], learning: [] } : {}) });
   if (!radar) return;
   await addVersions(database);
   const themes = new Map<string, string>();
@@ -37,6 +38,7 @@ export const loadTrial = (db: Db, trial: Trial, radar?: TrialRadar, ratings: Tri
   await addPageTexts(database, radar.month, run, themes, radar.milestones, radar.takeaways);
   // The example ideas name a development by its key.
   if (ideas) await addIdeas(database, radar.month, run, trial.checked, { ...ideas, signals: ideas.signals.map((s) => ({ ...s, item: ids.get(s.item) ?? fail(`Nothing is called ${s.item}`) })) });
+  if (skills) await addSkills(database, radar.month, run, trial.checked, themes, (key) => ids.get(key) ?? fail(`Nothing is called ${key}`), skills);
 });
 
 async function fill(db: Db, { month, checked, ...trial }: Trial): Promise<{ run: string; ids: Map<string, string> }> {

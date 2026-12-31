@@ -17,7 +17,7 @@ type Site = keyof typeof PORTS;
 const LAPTOP = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 844 };
 const SMALLEST = { width: 320, height: 640 };
-const PAGES = ["/", "/map", "/items/ITEM-0001", "/items/ITEM-0008", "/skills", "/search", "/search?q=nothing-like-this", "/desk", "/desk/sources"];
+const PAGES = ["/", "/map", "/items/ITEM-0001", "/items/ITEM-0008", "/search", "/search?q=nothing-like-this", "/desk", "/desk/sources"];
 
 const servers: ChildProcess[] = [];
 let browser: Browser;
@@ -157,8 +157,8 @@ test("the Issue menu opens another month and keeps it on the other pages", async
   await page.getByLabel("Issue").selectOption({ label: "October 2026" });
   await page.waitForURL(/issue=2026-10/);
   assert.match(await words(page), /As published on/);
-  await page.getByRole("link", { name: "Skills", exact: true }).click();
-  await page.waitForURL(/\/skills\?issue=2026-10/);
+  await page.getByRole("link", { name: "Evidence map", exact: true }).click();
+  await page.waitForURL(/\/map\?issue=2026-10/);
   await done(page);
 });
 
@@ -403,7 +403,7 @@ for (const [name, view] of [["a wide window", { width: 1440, height: 820 }], ["a
 });
 
 test("No page scrolls sideways on the narrowest phone", async () => {
-  for (const path of ["/radar", "/signals", "/ideas", ...[1, 2, 3, 4, 5, 6, 7].map((n) => `/ideas?step=${n}`)]) {
+  for (const path of ["/radar", "/signals", "/skills", "/ideas", ...[1, 2, 3, 4, 5, 6, 7].map((n) => `/ideas?step=${n}`)]) {
     const page = await open(path, { view: { width: 360, height: 640 } });
     assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, path);
     await page.context().close();
@@ -563,4 +563,79 @@ test("Ideas works without JavaScript and before there is anything to show", asyn
   const empty = await open("/ideas", { site: "empty" });
   await empty.getByText("No ideas yet.").waitFor();
   await empty.context().close();
+});
+
+test("Skills fills the window, and one path plays at a time from a human skill to a technical one", async () => {
+  for (const view of [{ width: 1440, height: 820 }, { width: 1366, height: 650 }, { width: 390, height: 760 }]) {
+    const page = await open("/skills", { view });
+    assert.equal(Math.round(await page.locator(".first-view").evaluate((e) => e.getBoundingClientRect().height)), view.height);
+    await page.context().close();
+  }
+  const page = await open("/skills");
+  assert.deepEqual(await page.locator("main h2:visible").allInnerTexts(), ["Human skills", "Themes", "Technical skills", "Human skills", "AI and people", "Technical skills", "Certifications"]);
+  await page.getByRole("button", { name: "Skip the opening" }).click();
+  await page.getByText("Path 1 of 5").waitFor();
+  assert.equal(await page.locator(".node[data-lit]").count(), 1);
+  await page.waitForTimeout(4200);
+  assert.deepEqual(await page.locator(".node[data-lit]").allInnerTexts(), ["Critical thinking", "Example returns", "Measure results"]);
+  assert.equal(await page.locator(".lines path").count(), 3);
+  await page.getByText("Path 2 of 5").waitFor(); // it moves on by itself
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.waitForTimeout(4500);
+  assert.match(await page.locator(".caption").innerText(), /Path 2 of 5/);
+  await page.getByRole("button", { name: "Next path" }).click();
+  await page.getByText("Path 3 of 5").waitFor();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByText("Path 2 of 5").waitFor();
+  await page.context().close();
+});
+
+test("Choosing a skill or a theme shows only its paths, and a skill nothing stresses says so", async () => {
+  const page = await open("/skills");
+  await page.getByRole("button", { name: "Skip the opening" }).click();
+  const press = (name: string) => page.locator(".web").getByRole("button", { name, exact: true }).click();
+  await press("Example service");
+  await page.getByText("Path 1 of 2").waitFor();
+  assert.ok(await page.locator(".node[data-dim]").count() > 5);
+  await press("Creativity");
+  await page.getByText("Creativity helps in any job. No signal stresses it yet, so it has no path.").waitFor();
+  await page.getByRole("button", { name: "Show every path" }).click();
+  await page.getByText("Path 1 of 5").waitFor();
+  await page.context().close();
+});
+
+test("With less movement asked for, or no JavaScript, every path shows at once and stands still", async () => {
+  const page = await open("/skills");
+  await page.evaluate(() => sessionStorage.clear());
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  assert.equal(await page.locator(".lines[data-all] path").count(), 12); // four paths of three lines
+  assert.match(await page.locator(".caption").innerText(), /all at once/);
+  await page.context().close();
+  const still = await open("/skills", { scripts: false });
+  assert.match(await still.locator("main").innerText(), /Plan the handover/);
+  await still.context().close();
+  const empty = await open("/skills", { site: "empty" });
+  await empty.getByText("No skills yet.").waitFor();
+  await empty.context().close();
+});
+
+test("Skills shows its evidence, its limits and only the certifications that can be taken", async () => {
+  const page = await open("/skills");
+  const text = await page.locator("main").innerText();
+  for (const part of ["Stressed by this month\u2019s signals", "People can miss AI\u2019s mistakes too", "Only for some people", "Check due.", "Evidence: early"]) assert.ok(text.includes(part), part);
+  assert.ok(!text.includes("Example Closed Exam"));
+  await page.context().close();
+});
+
+test("The Skills page has no accessibility faults, on both sizes", async () => {
+  for (const view of [SMALL_LAPTOP, PHONE]) {
+    const page = await open("/skills", { view });
+    await page.getByRole("button", { name: "Skip the opening" }).click();
+    await page.locator("details").evaluateAll((all) => all.forEach((d) => ((d as HTMLDetailsElement).open = true)));
+    await page.waitForTimeout(2100);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    assert.deepEqual(violations.map((v) => `${view.width}: ${v.id}: ${v.nodes.map((x) => x.target).join(" ")}`), []);
+    await page.context().close();
+  }
 });

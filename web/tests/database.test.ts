@@ -257,7 +257,7 @@ test("quotes stay with the owner, and the pipeline sees only saved notes", async
 
 test("a reader role reaches views only, and sees no private field", async () => {
   const tables = (await all("select table_name from information_schema.tables where table_schema = 'tracker'")).map((t) => t.table_name);
-  assert.equal(tables.length, 54);
+  assert.equal(tables.length, 60);
   for (const role of ["reader", "public_reader"]) for (const table of tables) await refused(role, `select from tracker.${table}`, DENIED);
   for (const view of ["items", "sources"]) await refused("public_reader", `select from pilot.${view}`, DENIED);
   for (const role of ["reader", "public_reader"]) await refused(role, `insert into ${role === "reader" ? "pilot" : "public_site"}.finds (title) values ('x')`, /permission denied|cannot insert/);
@@ -314,4 +314,29 @@ test("an idea keeps its whole path: four ways of looking, a reason when it goes,
     await db.query("update idea_path set says = 'Changed after the month closed'");
   }), /never changes/);
   assert.equal((await allowed("reader", "select * from pilot.best_ideas")).length, 3);
+});
+
+test("a link between skills needs its own signal, theme and month, and a skill needs evidence", async () => {
+  const link = (more: string) => `update skill_link set ${more} where id = (select min(id) from skill_link where skill_id is not null)`;
+  await refused("pipeline", link("theme_id = (select id from theme t where not exists (select from item_theme where theme_id = t.id and item_id = skill_link.item_id) limit 1)"), /not tagged with that theme/);
+  await refused("pipeline", link("skill_id = (select k.id from skill k where place is not null and not exists (select from skill_theme where skill_id = k.id and theme_id = skill_link.theme_id) limit 1)"), /another theme or month/);
+  await refused("pipeline", link("evidence_id = (select id from evidence where item_id <> skill_link.item_id limit 1)"), /about another signal/);
+  await refused("pipeline", "update human_skill set name = 'Changed by an agent'", DENIED);
+  await refused("pipeline", "insert into ai_people_row (id, version, sort_order, area, ai_does, people_decide, disagreement) values ('ideas', 2, 5, 'a', 'b', 'c', 'd')", DENIED);
+  await refused("owner", "update ai_people_row set people_decide = 'Everything'", /new version/);
+  await assert.rejects(as("owner", async () => {
+    await db.query("insert into ai_people_row (id, version, sort_order, area, ai_does, people_decide, disagreement) values ('ideas', 2, 5, 'a', 'b', 'c', 'd')");
+    await db.query("set constraints all immediate");
+  }), /at least one source/);
+  await assert.rejects(as("pipeline", async () => {
+    await db.query("insert into skill (issue_id, run_id, topic, name, what_was_found, first_step, place, practice) select issue_id, run_id, topic, 'No proof', 'x', 'x', 11, 'x' from skill where place is not null limit 1");
+    await db.query("set constraints all immediate");
+  }), /needs a theme and evidence/);
+  await assert.rejects(as("pipeline", async () => {
+    await db.query("select freeze_issue('2026-12-01')");
+    await db.query("update skill_link set reason = 'Changed after the month closed'");
+  }), /never changes/);
+  const strengths = Object.fromEntries((await allowed("reader", "select name, strength from pilot.technical_skills")).map((s) => [s.name, s.strength]));
+  assert.equal(strengths["Keep good records"] === "partly_proven", false); // one signal is never more than early
+  assert.ok(!(await allowed("reader", "select name from pilot.certifications")).some((c) => c.name === "Example Closed Exam"));
 });

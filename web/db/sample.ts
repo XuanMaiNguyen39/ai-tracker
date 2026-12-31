@@ -7,6 +7,7 @@ import { addIdeas, type NewIdeas, type WayForward } from "./ideas.ts";
 import type { Angle, Does } from "../src/lib/ideas.ts";
 import type { Db } from "./migrate.ts";
 import { addPageTexts, addTheme, addVersions, updateOutlooks, type NewTheme } from "./radar.ts";
+import { addSkills, type NewSkills } from "./skills.ts";
 import { addRating, addRatingVersions, type NewRating } from "./rating.ts";
 
 const NUMBERS = [..."12345"].map(Number);
@@ -206,6 +207,7 @@ async function fill(db: Db) {
   await add(db, "alert", { item_id: idOf("Reasoning model"), run_id: alert, event: "new_capability", what_is_unknown: "No one outside the maker has tested it." });
   await add(db, "item", { run_id: december, title: "A link waiting to be checked", owner_note: "Example note from the owner" });
   await writeUp("2026-12-01", december, [idOf("Helpdesk assistants"), idOf("Claims automation"), idOf("Voice agent")], [platform, firmA], false);
+  await addSkills(db, "2026-12-01", december, "2026-12-20", themes, idOf, SKILLS);
   await addIdeas(db, "2026-12-01", december, "2026-12-20", sampleIdeas(idOf));
   const fresh = await evidence(idOf("Claims automation"), "example-research", december, "2026-12-14", { finding: "Made-up accounts show the saving lasted a second year", kind: "study", proof: 4 });
   assert.ok(fresh);
@@ -225,6 +227,34 @@ async function fill(db: Db) {
   const search = await run("search", "2026-12-09");
   await add(db, "lead", { run_id: search, title: "State of Example Payments", publisher: "Example Payments", url: "https://payments.example.com/report", published: "2026-12-02", topic: "enterprise_value", reason: "Measured on its own payment records", test_answers: { on_search: { own_evidence: true, stated_method: true, right_to_know: true, recent_and_open: true } }, test_passed: true, terms_result: "unclear" });
 }
+
+/** Made-up skills: a path for four of the five human skills, and one link whose theme has no technical skill. */
+const PAGE = "https://research.example.com/skills";
+const detail = (name: string, figure?: string) => ({ name, figure, found: figure ? "of made-up employers call it important." : "A made-up trial found that it helps.", step: "Try it once this week.", basis: figure ? ("survey" as const) : ("not_scored" as const), source: ["Example survey", PAGE] as [string, string] });
+const row = (says: string) => ({ says, sources: [["Example study", PAGE, "supports"], ["Example trial", `${PAGE}-trial`, "disagrees"]] as NewSkills["rows"]["ideas"]["sources"] });
+const SKILLS: NewSkills = {
+  details: { critical_thinking: [detail("Checking answers", "61%"), detail("Knowing a subject")], judgment: [detail("Doing what is fair")], people: [detail("Clear words", "72%")], creativity: [detail("Fresh ideas", "40%")], adaptability: [detail("Learning new tools")] },
+  rows: { governance: row("A made-up finding about rules."), security: row("A made-up finding about alerts."), inputs: row("A made-up finding about data."), outputs: row("A made-up finding about tests."), ideas: row("A made-up finding about ideas."), others: row("A made-up finding about replies.") },
+  technical: [
+    { name: "Plan the handover", topic: "customer_crm", themes: ["Example service"], on: ["Helpdesk assistants", "Service agent reversal"], figure: "14%", found: "more made-up issues solved an hour.", step: "Sketch one handover.", practice: "Test it on five old cases." },
+    { name: "Measure results", topic: "enterprise_value", themes: ["Example returns", "Example service"], on: ["Claims automation"], figure: "8%", found: "lower cost in made-up accounts.", step: "Time one task.", practice: "Time it again a month later." },
+    { name: "Keep good records", topic: "trust_regulation", themes: ["Example rules"], on: ["Seed round for test tool"], found: "A made-up rule asks for records.", step: "List one tool’s decisions.", practice: "Ask a friend to find one." },
+  ],
+  links: [
+    { human: "critical_thinking", signal: "Claims automation", theme: "Example returns", skill: "Measure results", reason: "Someone has to check the made-up accounts." },
+    { human: "judgment", signal: "Record-keeping rule", theme: "Example rules", skill: "Keep good records", reason: "The made-up rule asks who decides." },
+    { human: "people", signal: "Helpdesk assistants", theme: "Example service", skill: "Plan the handover", reason: "Made-up staff still answered." },
+    { human: "people", signal: "Service agent reversal", theme: "Example service", skill: "Plan the handover", reason: "Made-up customers asked for a person." },
+    { human: "critical_thinking", signal: "Helpdesk assistants", theme: "Example service", skill: "Measure results", reason: "The made-up gain needs checking." },
+    { human: "adaptability", signal: "Agent platform", theme: "Example agents", reason: "Made-up work is changing." },
+  ],
+  certifications: [
+    { name: "Example Strategist", provider: "Example Academy", url: "https://academy.example.com/strategist", status: "open", theme: "Example returns", forWhom: "For consultants.", whyNow: "A made-up saving lasted.", checked: "2026-12-20" },
+    { name: "Example Builder", provider: "Example Academy", url: "https://academy.example.com/builder", status: "retiring", theme: "Example agents", forWhom: "For engineers.", whyNow: "A made-up platform grew.", checked: "2026-10-01" },
+    { name: "Example Closed Exam", provider: "Example Academy", url: "https://academy.example.com/closed", status: "closed", theme: "Example agents", forWhom: "For engineers.", whyNow: "It has closed.", checked: "2026-12-20" },
+    { name: "Example Members’ Exam", provider: "Example Academy", url: "https://academy.example.com/members", status: "restricted", theme: "Example service", know: "Only for made-up members.", checked: "2026-12-20" },
+  ],
+};
 
 /** Three signals looked at four ways: ideas kept, dropped for each reason, and merged. */
 function sampleIdeas(idOf: (name: string) => string): NewIdeas {
