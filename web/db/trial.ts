@@ -2,15 +2,27 @@
 // this Mac except into the owner's own private database. Scores are marked as trial scores.
 import { add, addScore, fillEmpty } from "./fill.ts";
 import type { Db } from "./migrate.ts";
+import { addPageTexts, addTheme, addVersions, updateOutlooks, type NewMilestone, type NewTakeaway, type NewTheme } from "./radar.ts";
 
 type Row = Record<string, any>;
 export type Trial = {
   month: string; checked: string; sources: Row[]; reports: Row[]; items: Row[]; advice: Row[]; topics: Row[]; ideas: Row[]; skills: Row[]; learning: Row[]; notRead: string[];
 };
 
-export const loadTrial = (db: Db, trial: Trial) => fillEmpty(db, (database) => fill(database, trial));
+/** The approved themes, from private/radar.json. */
+export type TrialRadar = { month: string; themes: NewTheme[]; milestones: NewMilestone[]; takeaways: NewTakeaway[] };
 
-async function fill(db: Db, { month, checked, ...trial }: Trial) {
+export const loadTrial = (db: Db, trial: Trial, radar?: TrialRadar) => fillEmpty(db, async (database) => {
+  const run = await fill(database, trial);
+  if (!radar) return;
+  await addVersions(database);
+  const themes = new Map<string, string>();
+  for (const theme of radar.themes) themes.set(theme.short, (await addTheme(database, radar.month, theme)).theme);
+  await updateOutlooks(database, radar.month);
+  await addPageTexts(database, radar.month, run, themes, radar.milestones, radar.takeaways);
+});
+
+async function fill(db: Db, { month, checked, ...trial }: Trial): Promise<string> {
   const run = await add(db, "run", { kind: "owner", covers_month: month, started_on: checked, cap_cents: 0, state: "finished", step: "Trial records from the approved screens" });
   for (const source of trial.sources) await add(db, "source", source);
   const lane = Object.fromEntries(trial.sources.map((s) => [s.id, s.lane]));
@@ -65,6 +77,7 @@ async function fill(db: Db, { month, checked, ...trial }: Trial) {
   for (const { on, ...idea } of trial.ideas) await write("idea", "idea_id", on, idea);
   for (const s of trial.skills) await write("skill", "skill_id", s.on, { topic: s.topic, name: s.name, what_was_found: s.found, first_step: s.step });
   for (const option of trial.learning) await add(db, "learning_option", { ...option, last_checked: checked });
+  return run;
 }
 
 function fail(message: string): never {

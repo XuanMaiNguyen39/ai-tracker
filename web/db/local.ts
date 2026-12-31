@@ -15,7 +15,10 @@ mkdirSync(folder, { recursive: true });
 const { db, close } = await connect(undefined, folder);
 await migrate(db);
 if (kind === "sample") await loadSample(db);
-else await loadTrial(db, JSON.parse(readFileSync(new URL("../../private/trial.json", import.meta.url), "utf8")));
+else {
+  const [trial, radar] = ["trial", "radar"].map((name) => JSON.parse(readFileSync(new URL(`../../private/${name}.json`, import.meta.url), "utf8")));
+  await loadTrial(db, trial, radar);
+}
 const { rows } = await db.query("select status::text, label::text, count(*)::int as n from pilot.items group by 1, 2 order by 1, 2");
 console.table(rows);
 await close();

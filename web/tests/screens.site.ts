@@ -260,3 +260,107 @@ test("addresses that do not exist say so", async () => {
     await done(page);
   }
 });
+
+// On My Radar
+const SMALL_LAPTOP = { width: 1366, height: 768 };
+const radar = async (view = SMALL_LAPTOP, site: Site = "sample") => {
+  const page = await open("/radar", { view, site });
+  await page.getByRole("button", { name: "Skip the opening" }).click();
+  await page.locator('.op[data-scene="done"]').waitFor();
+  return page;
+};
+const places = (page: Page) => page.locator(".spot").evaluateAll((all) => all.map((d) => (d as HTMLElement).style.cssText.replace(/opacity.*/, "")));
+
+for (const [name, view] of [["a small laptop", SMALL_LAPTOP], ["a phone", PHONE]] as const) test(`The radar and its timeline fit one screen on ${name}`, async () => {
+  const page = await radar(view);
+  await page.waitForTimeout(1700); // the opening's last movement
+  const seen = await page.evaluate(() => ({ line: document.querySelector(".line")!.getBoundingClientRect().bottom, over: document.documentElement.scrollWidth - innerWidth, title: document.querySelector("h1")!.getClientRects().length, height: document.querySelector("h1 .sf")!.getBoundingClientRect().height, size: parseFloat(getComputedStyle(document.querySelector("h1 .sf")!).fontSize) }));
+  assert.ok(seen.line <= view.height, `the timeline ends at ${seen.line}`);
+  assert.ok(seen.over <= 0, "the page is wider than the screen");
+  assert.ok(seen.height < seen.size * 1.6, "the title takes more than one line");
+  await page.context().close();
+});
+
+test("The opening can be skipped, plays once a visit, and is not shown with reduced motion", async () => {
+  const page = await radar();
+  await page.reload();
+  assert.equal(await page.getByRole("button", { name: "Replay the opening" }).count(), 1);
+  await page.context().close();
+  const calm = await open("/radar");
+  await calm.evaluate(() => sessionStorage.clear());
+  await calm.emulateMedia({ reducedMotion: "reduce" });
+  await calm.reload();
+  assert.equal(await calm.locator('.op[data-scene="done"]').count(), 1);
+  await calm.context().close();
+});
+
+test("The timeline waits for Start, tells the story beside it, and leaves the side panel alone", async () => {
+  const page = await radar();
+  assert.equal(await page.getByText("What happened").count(), 0);
+  await page.locator(".name").first().click();
+  const panel = await page.locator(".panel").innerText();
+  await page.getByRole("button", { name: "Start the timeline" }).click();
+  await page.getByText("What happened").waitFor();
+  assert.equal(await page.locator(".panel").innerText(), panel);
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.locator(".stops button").last().click();
+  assert.equal(await page.locator(".teaser").count(), 1, "a month ahead covers the radar with its question");
+  await page.getByRole("button", { name: "Back to today’s radar" }).click();
+  assert.equal(await page.locator(".teaser").count(), 0);
+  await page.context().close();
+});
+
+test("A past month shows the dots where they were, today brings them back, and a theme without enough signals has no dot", async () => {
+  const page = await radar();
+  const today = await places(page);
+  assert.equal(today.length, 5);
+  assert.equal(await page.locator(".name", { hasText: "Too early to say" }).count(), 1);
+  await page.locator(".stops button").first().click();
+  const before = await places(page);
+  assert.equal(before.filter((place, n) => place !== today[n]).length, 3, "the sample moved three themes after October");
+  await page.locator('.stops button:not([data-coming])').last().click();
+  assert.deepEqual(await places(page), today);
+  await page.context().close();
+});
+
+test("The radar's help opens by keyboard and Escape closes it", async () => {
+  const page = await radar();
+  await page.getByRole("button", { name: "How to read it" }).focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator("dialog[open]").count(), 1);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  await page.context().close();
+});
+
+test("The radar page has no accessibility faults, on both sizes, with a theme and a coming month open", async () => {
+  for (const view of [SMALL_LAPTOP, PHONE]) {
+    const page = await radar(view);
+    await page.waitForTimeout(1700);
+    const check = async (state: string) => {
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`), [], state);
+    };
+    await check("first view");
+    await page.locator("details").evaluateAll((all) => all.forEach((d) => ((d as HTMLDetailsElement).open = true)));
+    if (view === PHONE) await page.locator("select").selectOption({ index: 1 }); else await page.locator(".name").first().click();
+    await page.getByRole("button", { name: "How is this decided?" }).click();
+    await check("theme open");
+    await page.getByRole("button", { name: "Previous month" }).click();
+    await page.waitForTimeout(900);
+    await check("a past month");
+    await page.context().close();
+  }
+});
+
+test("Without JavaScript the radar still shows today's finished picture", async () => {
+  const page = await open("/radar", { scripts: false });
+  assert.equal(await page.locator(".spot").count(), 5);
+  await page.context().close();
+});
+
+test("Before any theme exists the radar says so", async () => {
+  const page = await open("/radar", { site: "empty" });
+  await page.getByText("No theme has been added yet.").waitFor();
+  await page.context().close();
+});
