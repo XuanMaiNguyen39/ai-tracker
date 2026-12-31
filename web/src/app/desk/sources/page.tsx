@@ -1,41 +1,111 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { Outside } from "../../../components/marks.tsx";
-import { Page } from "../../../components/page.tsx";
-import { Cell, Head, Row, Table } from "../../../components/table.tsx";
-import { listSources } from "../../../lib/read.ts";
+import { Foot, Header, Sky } from "../../../components/shell.tsx";
+import { getSources, type DeskSource } from "../../../lib/desk.ts";
 import { requireOwner } from "../../../lib/require-owner.ts";
+import { fullDate, list } from "../../../lib/words.ts";
+import { clearSource, markSource } from "../actions.ts";
+import { Terms } from "./terms.tsx";
+import "../../omr.css";
+import "../desk.css";
 
-export const metadata: Metadata = { title: "Sources" };
-const LANES: [string | null, string, string][] = [
-  ["open", "Open", "The terms allow software to read these."],
-  ["ask_first", "Ask first", "Software reads these only once they are cleared."],
-  ["person_only", "Read by you", "The terms do not allow software. Only you read these."],
-  [null, "Not read", "No rule has been set, so nothing reads these."],
+export const metadata: Metadata = { title: { absolute: "Sources | On My Radar" } };
+
+type How = NonNullable<DeskSource["how"]>;
+const GROUPS: [How, string, string, string][] = [
+  ["automatic", "Automatic", "Read automatically", "Open data, official sites and feeds"],
+  ["start", "When you press Start", "Read when you press Start", "You cleared these, for private use only"],
+  ["you", "You read", "Only you read these", "Their terms do not clearly allow machines"],
+  ["off", "Switched off", "Switched off for now", "Agreed, but each one needs something first"],
 ];
-const ROUTES: Record<string, string> = { api: "Data service", feed: "News feed", single_page: "One page at a time", data_file: "Data file", owner_reads: "You read it" };
+const DONE: Record<string, string> = {
+  stop: "Stopped from the next run. What we already found stays on the site.", resume: "We read it again from the next run.", terms_same: "Checked today. It is good for another 92 days.", terms_changed: "Stopped until the terms are checked again. What we already found stays on the site.",
+  withdraw: "Permission withdrawn. Only you read it again.", cleared: "Cleared. From the next run we may read the pages you pick from it.", saved: "Saved.",
+};
+const PROBLEMS: Record<string, string> = { three: "Nothing was changed. Fill in all three first.", future: "Nothing was changed. That date is in the future.", gone: "That source is no longer there.", failed: "It could not be saved. Try again, and tell Claude if it keeps happening." };
+const DAY = 86_400_000;
 
-export default async function Sources() {
+const state = (s: DeskSource): [string, boolean] =>
+  s.terms_changed ? [s.how === "off" ? "Terms changed" : "Stopped, terms changed", true] : s.stopped_on ? ["Stopped by you", true]
+    : s.permission_by ? ["Cleared by you, with permission", true] : [`${s.how !== "you" && s.how !== "off" && !s.connected ? "Not connected yet. " : ""}${s.terms_checked ? `Checked ${fullDate(s.terms_checked)}` : "Not checked yet"}`, false];
+
+export default async function Sources({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireOwner();
-  const data = await listSources();
-  if (!data) notFound();
+  const asked = await searchParams;
+  const pick = (name: string) => (typeof asked[name] === "string" ? (asked[name] as string) : "");
+  const all = (await getSources()) ?? [];
+  const how = GROUPS.find(([id]) => id === pick("how"))?.[0] ?? "automatic", q = pick("q").trim().slice(0, 60);
+  const [, , title, about] = GROUPS.find(([id]) => id === how)!;
+  const shown = all.filter((s) => (q ? s.name.toLowerCase().includes(q.toLowerCase()) : s.how === how));
+  // Only sources a machine reads need their terms looked at again. The desk speaks up two weeks before.
+  const checks = all.filter((s) => (s.how === "automatic" || s.how === "start") && !s.stopped_on && !s.terms_changed && s.check_by).sort((a, b) => a.check_by!.localeCompare(b.check_by!));
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Auckland" }).format(new Date());
+  const soon = checks.filter((s) => Date.parse(s.check_by!) - Date.parse(today) <= 14 * DAY);
+  const joined = all.filter((s) => s.found_by === "scout" && s.is_new && s.basis);
   return (
-    <Page path="/desk/sources" issue={null}>
-      <Link className="link" style={{ marginTop: -32 }} href="/desk" prefetch={false}>Back to the owner’s desk</Link>
-      <h1 style={{ marginTop: 16 }}>Sources</h1>
-      <p className="lede">Every source and the rule it follows. A source that is not here is never read.</p>
-      {LANES.map(([lane, name, meaning]) => {
-        const sources = data.sources.filter((s) => s.lane === lane);
-        return sources.length > 0 && (
-          <section key={name} className="sec">
-            <h2>{name}</h2><p className="m" style={{ margin: "6px 0 20px" }}>{meaning}</p>
-            <Table label={name} head={[["Source", "40%"], ["Publisher", "35%"], ["How it is read"]]}>
-              {sources.map((s) => <Row key={s.id}><Head><Outside href={s.url}>{s.name}</Outside>{s.is_new && <i className="s m"> New source</i>}</Head><Cell name="Publisher">{s.publisher}</Cell><Cell name="How it is read">{ROUTES[s.route]}</Cell></Row>)}
-            </Table>
-          </section>
-        );
-      })}
-    </Page>
+    <div className="omr desk">
+      <main className="dark-part"><Sky seed={7} /><Header here="/desk" />
+        <div className="w">
+          <Link className="home" href="/desk" prefetch={false}><span aria-hidden="true">←&nbsp;</span>Owner’s desk</Link>
+          <div className="top"><h1>Sources</h1><p className="under">What we read, and what its terms allow</p></div>
+          <nav className="groups" aria-label="How each source is read">{GROUPS.map(([id, name]) => <Link key={id} href={`/desk/sources?how=${id}`} scroll={false} prefetch={false} aria-current={!q && id === how ? "true" : undefined}><b className="sf">{all.filter((s) => s.how === id).length}</b><span>{name}</span></Link>)}</nav>
+          <div className="paper">
+            <div className="headline">
+              <div><h2>{q ? "Search" : title}</h2><p className="under" role={q ? "status" : undefined}>{q ? `${shown.length} ${shown.length === 1 ? "source" : "sources"} found, in every group` : about}</p></div>
+              <form className="find" action="/desk/sources" method="get" role="search"><label>Find a source<input type="search" name="q" defaultValue={q} placeholder="Such as Eurostat" maxLength={60} /></label><button className="soft">Find</button></form>
+            </div>
+            <p className="check">{soon.length ? <><strong>Check {soon.length === 1 ? "one" : soon.length} now.</strong> The terms of {list(soon.map((s) => s.name))} need another look by {fullDate(soon[0]!.check_by!)}.</> : <><strong>Nothing to check today.</strong> {checks[0] && `The first terms need another look by ${fullDate(checks[0].check_by!)}. The desk reminds you two weeks before.`}</>} If a check is more than 92 days old, we stop reading that source.</p>
+            {shown.map((s) => <Source key={s.id} source={s} group={q ? GROUPS.find(([id]) => id === s.how)?.[1] : undefined} open={pick("open") === s.id} said={pick("open") === s.id ? { done: DONE[pick("done")], problem: PROBLEMS[pick("problem")] ?? (pick("problem") ? PROBLEMS.failed : undefined) } : {}} />)}
+            {!shown.length && <p className="none" role="status">No source has that name. You can add a link on the desk.</p>}
+            <div className="words">
+              <p>New publishers found by the weekly search join only when their terms clearly allow it. They are marked “New” with the exact line we relied on. {joined.length ? `${joined.length} joined lately.` : "None has joined yet."}</p>
+              <p>All of this holds while On My Radar is private and earns nothing. Before that changes, every source you cleared is checked again. This is our reading of the terms, not legal advice.</p>
+            </div>
+          </div>
+        </div>
+      </main>
+      <Foot />
+    </div>
+  );
+}
+
+function Source({ source: s, group, open, said }: { source: DeskSource; group?: string; open: boolean; said: { done?: string; problem?: string } }) {
+  const [words, changed] = state(s);
+  const Mark = ({ what, children }: { what: string; children: string }) => <form action={markSource}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="how" value={s.how ?? "automatic"} /><button className="soft" name="what" value={what}>{children}<span className="sr">: {s.name}</span></button></form>;
+  const read = s.how === "automatic" || s.how === "start";
+  return (
+    <details className="source" id={open ? "message" : undefined} open={open}>
+      <summary><span><h3>{s.name}{s.is_new && <em className="mu"> New</em>}</h3>{s.covers && <small>{s.covers}</small>}</span><span className={changed ? "state changed" : "state"}>{group && `${group}. `}{words}</span></summary>
+      <div className="inside">
+        <dl>
+          <dt>What the terms say</dt><dd>{s.terms_say ?? "Nobody has written this down yet."}</dd>
+          {s.how_we_keep && <><dt>How we keep to it</dt><dd>{s.how_we_keep}</dd></>}
+          {s.needs_first && <><dt>What it needs first</dt><dd>{s.needs_first}</dd></>}
+          {s.permission_by && <><dt>Permission</dt><dd>{s.permission_by}, {fullDate(s.permission_on!)}. {s.permission_covers}</dd></>}
+          {s.basis && s.how !== "you" && !s.permission_by && <><dt>{s.how === "off" ? "Agreed because" : "Why we may read it"}</dt><dd>{s.found_by === "scout" ? `“${s.basis}”` : s.basis}</dd></>}
+          {read && !s.connected && !s.permission_by && <><dt>Not connected yet</dt><dd>It is agreed, but nothing reads it by itself until its reader is built.</dd></>}
+          <dt>Last looked at</dt><dd>{s.terms_checked ? fullDate(s.terms_checked) : "Never"}</dd>
+        </dl>
+        <div className="line">
+          {s.terms_url && (s.how === "you" ? <a className="soft" href={s.terms_url} target="_blank" rel="noopener noreferrer">Open the terms<span className="sr"> of {s.name}, in a new tab</span><span aria-hidden="true">↗</span></a>
+            : <Terms href={s.terms_url} name={s.name} page={/github\.com\/HackerNews|datahub|azure-dev-docs|openalex|epoch\.ai/.test(s.terms_url)}>
+              <Mark what="terms_same">{s.terms_changed ? (s.how === "off" ? "Checked, we can use it" : "Checked, read it again") : "Terms are still the same"}</Mark>
+              {!s.terms_changed && <Mark what="terms_changed">Terms have changed</Mark>}
+            </Terms>)}
+          {read && !s.terms_changed && <Mark what={s.stopped_on ? "resume" : "stop"}>{s.stopped_on ? "Start reading it again" : "Stop reading it"}</Mark>}
+          {s.permission_by && <Mark what="withdraw">Withdraw clearance</Mark>}
+        </div>
+        {s.how === "you" && s.may_ask && <details className="permit" open={Boolean(said.problem)}><summary className="soft">Let us read it for you<span className="sr">: {s.name}</span></summary>
+          <form action={clearSource}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="how" value="you" />
+            <p><strong>Only with the company’s written permission</strong></p><br />
+            <label className="field">Who gave it<input name="who" required maxLength={200} placeholder="Name and role at the company" autoComplete="off" /></label>
+            <label className="field">Date they gave it<input name="on" type="date" required /></label>
+            <label className="field">What it covers<input name="covers" required maxLength={500} placeholder="Such as its news page, monthly" autoComplete="off" /></label>
+            <button className="strong">Clear it</button>
+          </form></details>}
+        {s.how === "you" && !s.may_ask && <p className="quiet">This one always stays with you, so there is nothing to clear.</p>}
+        {(said.done || said.problem) && <p className={said.problem ? "said bad" : "said"} role={said.problem ? "alert" : "status"}>{said.problem ?? said.done}</p>}
+      </div>
+    </details>
   );
 }

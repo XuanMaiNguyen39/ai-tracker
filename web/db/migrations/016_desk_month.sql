@@ -16,7 +16,9 @@ alter table source
   add constraint permission_is_complete check (num_nonnulls(permission_by, permission_on, permission_covers) in (0, 3)
     and (permission_by is null or (may_ask and has_text(permission_by) and has_text(permission_covers))));
 
-alter table reading_note add constraint one_note_per_source_and_run unique (source_id, run_id);
+-- The desk keeps one note for each source in a month. Older notes, taken from the approved screens, can be several for one source.
+alter table reading_note add column desk_note text generated always as (case when run_id like '%:reading' then source_id || ' ' || run_id end) stored,
+  add constraint one_desk_note_per_source_and_month unique (desk_note);
 
 -- Themes the monthly run would like to change. Nothing happens until the owner approves. ----------------------------
 create table theme_proposal (
@@ -142,7 +144,9 @@ create view desk.sources as
   select id, name, publisher, url, covers, terms_say, how_we_keep, needs_first, basis, terms_url, terms_checked::text, (terms_checked + 92)::text as check_by, terms_changed_on is not null as terms_changed,
          stopped_on::text, lane, adapter is not null as connected, may_ask, permission_by, permission_on::text, permission_covers, found_by, new_until >= today() as is_new, read_every, switched_on,
          case when needs_first is not null then 'off' when lane = 'person_only' then 'you' when lane = 'ask_first' then 'start' when lane = 'open' then 'automatic' end as how
-  from source;
+  from source
+  -- A page that is only cited by an older figure is not a source: nobody agreed to it, and nothing reads it.
+  where lane = 'person_only' or needs_first is not null or (terms_checked is not null and (lane = 'open' or clearance <> 'none'));
 
 -- What recalculating a chance reads: the same rows the monthly run reads, and nothing about who said what.
 create view desk.claim as select id, starting_outlook, published_at, replaced_at, answer, starts_on from claim;
@@ -186,7 +190,7 @@ begin
   if published > today() then raise exception 'The date is in the future' using errcode = 'check_violation'; end if;
   insert into reading_note as n (source_id, run_id, draft, title, published, what_they_found, how_they_know, why_it_matters, nothing_new, skipped, saved_at)
     values (source_id, which, how = 'draft', title, published, finding, know, why, how = 'nothing_new', how = 'skipped', case when how <> 'draft' then now() end)
-    on conflict on constraint one_note_per_source_and_run do update set draft = excluded.draft, title = excluded.title, published = excluded.published, what_they_found = excluded.what_they_found,
+    on conflict on constraint one_desk_note_per_source_and_month do update set draft = excluded.draft, title = excluded.title, published = excluded.published, what_they_found = excluded.what_they_found,
       how_they_know = excluded.how_they_know, why_it_matters = excluded.why_it_matters, nothing_new = excluded.nothing_new, skipped = excluded.skipped, saved_at = excluded.saved_at
     returning n.id into note;
   delete from reading_quote q where q.note_id = note;

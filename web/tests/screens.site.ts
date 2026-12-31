@@ -8,7 +8,7 @@ import { chromium, type Browser, type Page } from "playwright-core";
 import { connect } from "../db/connect.ts";
 import { add, addScore } from "../db/fill.ts";
 import { migrate, type Db } from "../db/migrate.ts";
-import { loadSample } from "../db/sample.ts";
+import { addDeskSample, loadSample } from "../db/sample.ts";
 import { createSession, readSettings } from "../src/lib/identity.ts";
 
 const env = { VERCEL_APP_CLIENT_ID: "cl_test", OWNER_VERCEL_ID: "owner", SESSION_SECRET: "s".repeat(32), DATABASE_URL: "", NEXT_TELEMETRY_DISABLED: "1" };
@@ -17,7 +17,7 @@ type Site = keyof typeof PORTS;
 const LAPTOP = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 844 };
 const SMALLEST = { width: 320, height: 640 };
-const PAGES = ["/", "/map", "/items/ITEM-0001", "/items/ITEM-0008", "/search", "/search?q=nothing-like-this", "/desk", "/desk/sources"];
+const PAGES = ["/", "/map", "/items/ITEM-0001", "/items/ITEM-0008", "/search", "/search?q=nothing-like-this", "/desk", "/desk?step=read", "/desk?step=review", "/desk?step=review&tab=chances", "/desk?step=review&tab=themes", "/desk?step=review&tab=finds", "/desk?step=finish", "/desk/sources", "/desk/sources?how=you&open=example-firm-a", "/desk/sources?q=example"];
 
 const servers: ChildProcess[] = [];
 let browser: Browser;
@@ -41,6 +41,7 @@ async function held(db: Db) {
   await loadSample(db);
   await db.query("update tracker.item set status = 'candidate', owner_note = 'The checker questioned: the title' where id = (select min(id) from tracker.item where status = 'listed')");
   await db.query("update tracker.run set state = 'finished' where covers_month = (select max(month) from tracker.issue)");
+  await addDeskSample(db);
 }
 
 before(async () => {
@@ -53,6 +54,8 @@ before(async () => {
       const { db, close } = await connect(undefined, folder);
       await migrate(db);
       await load(db);
+      // The desk's month closes by itself on 8 January, so the tests fix the day.
+      await db.exec("create or replace function tracker.clock() returns timestamptz language sql stable return '2027-01-02T09:00+13'::timestamptz");
       await close();
     }
     servers.push(spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORTS[name as Site])], { env: { ...process.env, ...env, TRACKER_FOLDER: load ? folder : "" }, stdio: "ignore" }));
@@ -196,44 +199,12 @@ for (const [name, path, site, expected] of STATES) {
   });
 }
 
-test("the owner accepts, lowers and rejects, and each choice shows at once", async () => {
-  const page = await open("/desk", { site: "desk" });
-  const group = (name: RegExp) => page.locator("details.group", { has: page.locator(":scope > summary", { hasText: name }) });
-  const number = async (name: RegExp) => ((await group(name).count()) ? Number((await group(name).locator(":scope > summary").innerText()).match(/\((\d+)\)/)![1]) : 0);
-  assert.equal(await number(/Held back/), 1);
-  assert.match(await group(/Held back/).innerText(), /The checker questioned: the title/);
-  await group(/Held back/).getByRole("button", { name: /^Accept/ }).click();
-  await page.getByText("Accepted.", { exact: true }).waitFor();
-  assert.equal(await number(/Held back/), 0);
-
-  const before = await number(/^Scored/);
-  const entry = () => group(/^Scored/).locator("li", { hasText: "Promising" }).first();
-  const title = await entry().getByRole("heading").innerText();
-  await entry().getByText(/^Lower or reject/).click();
-  await entry().getByRole("button", { name: "Lower" }).click();
-  assert.match(page.url(), /done=accepted/, "without a reason the browser does not send it");
-  await entry().getByLabel("Your reason").fill("The sample is small");
-  await entry().getByLabel("Lower to").selectOption("Watch");
-  await entry().getByRole("button", { name: "Lower" }).click();
-  await page.getByText(/^Lowered\./).waitFor();
-  assert.equal(await number(/^Scored/), before - 1);
-  assert.ok(!(await group(/^Scored/).innerText()).includes(title));
-
-  const next = () => group(/^Scored/).locator("li").first();
-  const gone = await next().getByRole("heading").innerText();
-  await next().locator(".decide summary").click();
-  await next().getByLabel("Your reason").fill("Not new");
-  await next().getByRole("button", { name: "Reject" }).click();
-  await page.getByText(/^Rejected\./).waitFor();
-  await done(page);
-  const reader = await open(`/search?q=${encodeURIComponent(gone)}`, { site: "desk" });
-  assert.match(await words(reader), /No items match/);
-  await done(reader);
-});
+const desk = (where: string, more: { scripts?: boolean } = {}) => open(`/desk?step=${where}`, { site: "desk", ...more });
+const entry = (page: Page, name: string | RegExp) => page.locator(".things > li", { has: page.getByRole("heading", { name }) });
 
 test("a stranger cannot reach the desk's actions", async () => {
-  const page = await open("/desk", { site: "desk" });
-  const name = await page.locator("form.why input[name^='$ACTION_ID']").first().getAttribute("name");
+  const page = await desk("start");
+  const name = await page.locator("form input[name^='$ACTION_ID']").first().getAttribute("name");
   await done(page);
   const body = new FormData();
   for (const [key, value] of [[name!, ""], ["month", "2026-12-01"], ["sure", "yes"]] as const) body.set(key, value);
@@ -242,14 +213,150 @@ test("a stranger cannot reach the desk's actions", async () => {
   assert.match(answer.headers.get("location")!, /\/sign-in$/);
 });
 
-test("the desk works without browser code, and finishing a month needs a tick and locks it", async () => {
-  const page = await open("/desk", { site: "desk", scripts: false });
+test("the owner starts the month, and pressing twice starts nothing twice", async () => {
+  const [page, second] = [await desk("start"), await desk("start")];
+  for (const p of [page, second]) {
+    await p.getByRole("button", { name: "Start the December run" }).click();
+    await p.getByText("The month has begun, and your reading list is ready.").waitFor();
+  }
+  assert.match(await words(page), /December run started/);
+  await done(second);
+  await done(page);
+});
+
+test("a note keeps its draft, asks for every part, and holds the quote apart", async () => {
+  const page = await desk("read");
+  const first = await page.locator(".names [aria-current]").innerText();
+  await page.getByLabel(/^Title/).fill("Example yearly report");
+  await page.getByLabel(/^Date/).fill("2026-12-10");
+  await page.getByText("Draft kept", { exact: true }).waitFor();
+  await page.reload();
+  assert.equal(await page.getByLabel(/^Title/).inputValue(), "Example yearly report");
+  await page.getByRole("button", { name: "Save and next" }).click();
+  await page.getByText("Kept as a draft. Still missing: what they found, how they know and why it matters.").waitFor();
+  await page.getByLabel(/^What they found/).fill("A made-up finding");
+  await page.getByLabel(/^How they know/).fill("A made-up survey");
+  await page.getByLabel(/^Why it matters/).fill("A made-up reason");
+  await page.getByText("Keep a word-for-word quote").click();
+  await page.getByLabel("Quote, only for you").fill("A made-up quote");
+  await page.getByRole("button", { name: "Save and next" }).click();
+  await page.getByText("Saved.", { exact: true }).waitFor();
+  assert.match(await words(page), /1 of 2 done/);
+  assert.notEqual((await page.locator(".names [aria-current]").innerText()).split("\n")[0], first.split("\n")[0], "the next source opens");
+  await page.getByRole("button", { name: "Skip" }).click();
+  await page.getByText("Skipped. It counts as unread.").waitFor();
+  assert.match(await words(page), /1 of 2 done/);
+  await done(page);
+});
+
+test("the owner accepts, lowers and rejects, and lowering or rejecting needs a reason", async () => {
+  const page = await desk("review");
+  const left = async () => Number((await words(page)).match(/(\d+) signals still need you/)![1]);
+  const all = await left();
+  assert.match(await page.locator(".things > li").first().innerText(), /The checker questioned: the title/, "what the checker held back comes first");
+  await page.locator(".things > li").first().getByRole("button", { name: /^Accept/ }).click();
+  await page.getByText("Accepted.", { exact: true }).waitFor();
+  assert.equal(await left(), all - 1);
+
+  const lower = entry(page, "Contract review tool cuts legal costs");
+  await lower.getByText("Lower", { exact: false }).first().click();
+  await lower.getByRole("button", { name: "Lower it" }).click();
+  assert.match(page.url(), /done=accepted/, "without a reason the browser does not send it");
+  await lower.getByLabel(/^Why\?/).first().fill("The sample is small");
+  await lower.getByLabel("Lower it to").selectOption("watch");
+  await lower.getByRole("button", { name: "Lower it" }).click();
+  await page.getByText(/^Lowered\./).waitFor();
+  assert.equal(await left(), all - 2);
+
+  const gone = entry(page, "A large vendor widens its agent platform");
+  await gone.locator("summary", { hasText: "Reject" }).click();
+  await gone.getByLabel(/^Why\?/).last().fill("Not new");
+  await gone.getByRole("button", { name: "Reject it" }).click();
+  await page.getByText(/^Rejected\./).waitFor();
+  await done(page);
+  const reader = await open("/search?q=vendor+widens+its+agent+platform", { site: "desk" });
+  assert.match(await words(reader), /No items match/);
+  await done(reader);
+});
+
+test("a chance can only change by taking a signal out, and putting it back restores it", async () => {
+  const page = await desk("review&tab=chances");
+  const chance = () => entry(page, "Example returns (made up)");
+  const now = async () => (await chance().locator(".move").innerText()).replace(/\s+/g, " ");
+  assert.equal(await page.locator("input[type=number], input[type=range]").count(), 0);
+  const first = await now();
+  await chance().locator("summary", { hasText: "Take it out" }).first().click();
+  await chance().getByLabel("Why?").first().fill("Counted twice");
+  await chance().getByRole("button", { name: "Take it out" }).first().click();
+  await page.getByText("Taken out, and the chance has been worked out again.").waitFor();
+  assert.notEqual(await now(), first);
+  assert.match(await chance().innerText(), /Taken out: Counted twice\./);
+  await chance().getByRole("button", { name: /^Put it back/ }).click();
+  await page.getByText("Put back, and the chance has been worked out again.").waitFor();
+  assert.equal(await now(), first);
+  await done(page);
+});
+
+test("themes and new finds change only when the owner says so", async () => {
+  const page = await desk("review&tab=themes");
+  assert.match(await entry(page, "Start following Example new theme").innerText(), /Prediction: .*Starting chance: 45%/s);
+  await entry(page, "Stop following Example models").getByRole("button", { name: /^Keep as it is/ }).click();
+  await page.getByText("Kept as it is.", { exact: true }).waitFor();
+  await entry(page, "Start following Example new theme").getByRole("button", { name: /^Approve/ }).click();
+  await page.getByText("Approved.", { exact: true }).waitFor();
+  await page.goto(`http://localhost:${PORTS.desk}/desk?step=review&tab=finds`);
+  assert.equal(await entry(page, /^Example report 2/).getByRole("button", { name: /^Follow|^Read this/ }).count(), 0, "terms that bar machines leave only the owner");
+  await entry(page, /^Example report 2/).getByRole("button", { name: /^I will read it/ }).click();
+  await page.getByText("Saved.", { exact: true }).waitFor();
+  await entry(page, /^Example report 3/).getByRole("button", { name: /^Stop this publisher/ }).click();
+  await page.getByText(/^Stopped from the next run/).waitFor();
+  await page.getByRole("button", { name: "Pause it" }).click();
+  await page.getByText(/^Paused\. New publishers now wait/).waitFor();
+  await page.getByText("Add a link you found").click();
+  await page.getByLabel(/^Link/).fill("https://found.example.com/report");
+  await page.getByLabel(/^Why it caught your eye/).fill("A made-up reason");
+  await page.getByRole("button", { name: "Add it to this month" }).click();
+  await page.getByText(/^Added\. Choose below/).waitFor();
+  assert.match(await words(page), /found\.example\.com/);
+  await done(page);
+});
+
+test("a source's terms are confirmed only after opening them, and clearing one needs all three answers", async () => {
+  const page = await open("/desk/sources?q=Example+Research", { site: "desk" });
+  const source = page.locator("details.source").first();
+  await source.locator("summary").first().click();
+  assert.equal(await source.getByRole("button", { name: /^Terms (are|have)/ }).count(), 0);
+  await page.context().route("https://**", (route) => route.fulfill({ body: "Example terms" }));
+  await source.getByRole("link", { name: /^Open the (terms|page)/ }).click();
+  await source.getByRole("button", { name: /^Terms have changed/ }).click();
+  await page.getByText(/^Stopped until the terms are checked again/).waitFor();
+  assert.match(await words(page), /Stopped, terms changed/);
+
+  await page.goto(`http://localhost:${PORTS.desk}/desk/sources?how=you&open=example-firm-a`);
+  await page.locator("summary", { hasText: "Let us read it for you" }).click();
+  await page.getByRole("button", { name: "Clear it" }).click();
+  assert.doesNotMatch(page.url(), /done=/, "empty answers are not sent");
+  await page.getByLabel("Who gave it").fill("Example person, communications");
+  await page.getByLabel("Date they gave it").fill("2026-12-20");
+  await page.getByLabel("What it covers").fill("Its news page, monthly");
+  await page.getByRole("button", { name: "Clear it" }).click();
+  await page.getByText(/^Cleared\. From the next run/).waitFor();
+  await page.getByRole("button", { name: /^Withdraw clearance/ }).click();
+  await page.getByText(/^Permission withdrawn/).waitFor();
+  await done(page);
+});
+
+test("the desk works without browser code, and closing a month needs a tick and fixes it", async () => {
+  const page = await desk("finish", { scripts: false });
+  await page.getByText(/^See which/).click();
+  await page.getByRole("button", { name: /^Add to January/ }).first().click();
+  assert.match(await words(page), /Added to next month\./);
   await page.getByRole("checkbox").evaluate((box: HTMLInputElement) => { box.required = false; });
-  await page.getByRole("button", { name: "Finish the month" }).click();
-  assert.match(await words(page), /Tick the box to confirm first/);
+  await page.getByRole("button", { name: "Close December 2026" }).click();
+  assert.match(await words(page), /The month is still open\. Tick the box first\./);
   await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Finish the month" }).click();
-  assert.match(await words(page), /The month is finished and locked\..*This month is finished\./);
+  await page.getByRole("button", { name: "Close December 2026" }).click();
+  assert.match(await words(page), /January 2027, in four steps\..*The month is closed and fixed\./);
   await done(page);
 });
 
