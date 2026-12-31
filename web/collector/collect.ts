@@ -24,7 +24,7 @@ const CAP_CENTS = { automatic: 1600, one_click: 400 };
 const PAUSE: Record<string, number> = { arxiv: 3_100, "sec-edgar": 200, "hacker-news": 100 };
 const KEEP_DAYS = 365;
 
-const FIELDS = `id, name, publisher, lane, clearance, cleared_by, cleared_on::text, basis, terms_checked::text, switched_on, stopped_on::text, allowed_hosts, storage_rule, route, feed_only, adapter, contact_required, found_by`;
+const FIELDS = `id, name, publisher, lane, clearance, cleared_by, cleared_on::text, basis, terms_checked::text, switched_on, stopped_on::text, allowed_hosts, storage_rule, route, feed_only, adapter, contact_required, found_by, terms_changed_on::text, permission_by`;
 
 /** Reads the source afresh each time, so withdrawing clearance takes effect at once. */
 async function ask(db: Db, id: string, address: string, today: string): Promise<Answer> {

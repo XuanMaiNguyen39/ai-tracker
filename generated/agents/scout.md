@@ -37,6 +37,8 @@ tools:
     - home.kpmg
     - gartner.com
     - openai.com
+    - tcs.com
+    - weforum.org
     - salesforce.com
     - mistral.ai
     - x.ai

@@ -168,11 +168,14 @@ test("only the owner's rights can put the register in", async () => {
 });
 
 test("the plan refuses every Person-only source and goes nowhere", async () => {
-  const lines = await withRole(db, "pipeline", () => plan(db, TODAY));
+  const lines = await withRole(db, "pipeline", () => plan(db, "2027-01-02"));
   const personOnly = lines.filter((l) => l.lane === "person_only");
-  assert.equal(personOnly.length, 13);
+  assert.equal(personOnly.length, 15);
   for (const line of personOnly) assert.match(line.answer, /^No: Only the owner/);
-  assert.ok(lines.filter((l) => l.lane === "open").every((l) => l.answer === "Yes"));
+  const open = lines.filter((l) => l.lane === "open").map((l) => l.answer);
+  assert.equal(open.filter((a) => a === "Yes").length, 6);
+  assert.equal(open.filter((a) => a === "No: The source is switched off").length, 6);
+  assert.ok(open.every((a) => /^(Yes|Only pages you pick|No: The source is switched off)$/.test(a)), "nothing else is read by itself until it is connected");
 });
 
 test("a month is collected once, kept by each source's rules, and never twice", async () => {
@@ -281,4 +284,34 @@ test("borrowed texts are removed after 7 days and lasting copies after a year", 
   tidy(`${pathToFileURL(place).href}/`);
   assert.deepEqual(["working/run/new.txt", "working/run/old.txt", "documents/a/new.txt", "documents/a/old.txt", "trial.json"].map((name) => existsSync(join(place, name))), [true, false, true, false, true]);
   rmSync(place, { recursive: true });
+});
+
+test("the register holds the 50 agreed sources, and January's reading list has 12", async () => {
+  const how = (s: Record<string, unknown>) => (s.needs_first ? "off" : s.lane);
+  const count = (what: string) => REGISTER.filter((s) => how(s) === what).length;
+  assert.deepEqual([REGISTER.length, count("open"), count("ask_first"), count("person_only"), count("off")], [50, 19, 10, 15, 6]);
+  for (const s of REGISTER) assert.ok(s.covers && s.terms_say && s.terms_checked && String(s.terms_url).startsWith("https://"), s.id);
+  for (const s of REGISTER.filter((s) => s.needs_first)) assert.equal(s.switched_on, false, `${s.id} is off`);
+  const { db, close } = await connect();
+  try {
+    await migrate(db);
+    await syncRegister(db);
+    const due = async (month: string) => (await db.query<{ id: string }>("select s.id from tracker.source s where tracker.is_due(s, $1::date) order by reading_order", [month])).rows.map((r) => r.id);
+    const monthly = ["mckinsey", "bain", "pwc", "kpmg", "gartner", "openai", "aws-whats-new", "salesforce-news", "mistral", "xai"];
+    assert.deepEqual(await due("2027-01-01"), [...monthly, "carta", "wef-jobs"]);
+    assert.deepEqual(await due("2027-02-01"), [...monthly, "tcs"]);
+  } finally { await close(); }
+});
+
+test("changed terms stop a source, and only a written permission opens one of the few sites, never a firm", () => {
+  const today = "2027-01-02", now = { today, personOnlyHosts: ["www.gartner.com"], feeds: [], autoAddPaused: false };
+  const permitted = { id: "openai", name: "OpenAI", publisher: "OpenAI", lane: "ask_first", clearance: "cleared", cleared_by: "The owner", cleared_on: today, basis: "Written permission", terms_checked: today, switched_on: true, stopped_on: null,
+    allowed_hosts: ["openai.com"], storage_rule: "metadata_only", route: "single_page", feed_only: false, adapter: null, contact_required: false, found_by: "owner", permission_by: "A person, their role" } as const;
+  const ask = (more: object, address = "https://openai.com/news") => mayRead({ ...permitted, allowed_hosts: ["openai.com"], ...more }, address, now).ok;
+  assert.equal(ask({}), true);
+  assert.equal(ask({ permission_by: null }), false);
+  assert.equal(ask({ terms_changed_on: today }), false);
+  assert.equal(ask({}, "https://help.openai.com/x"), false);
+  assert.equal(ask({ allowed_hosts: ["www.mckinsey.com"] }, "https://www.mckinsey.com/x"), false);
+  assert.equal(ask({ allowed_hosts: ["www.gartner.com"] }, "https://www.gartner.com/x"), false);
 });

@@ -21,6 +21,10 @@ export type Source = {
   adapter: string | null;
   contact_required: boolean;
   found_by: "owner" | "scout";
+  /** Set when the owner said on the Sources page that its terms have changed. */
+  terms_changed_on?: string | null;
+  /** Who at the company gave written permission, if the owner has recorded one. */
+  permission_by?: string | null;
 };
 export type Situation = {
   today: string; // 2026-12-30
@@ -37,26 +41,31 @@ export const TERMS_LAST_DAYS = 92;
 // Firms whose own sites, in any country, are for the owner only. A match on any part of the host name refuses it.
 const FIRMS = ["mckinsey", "bain", "pwc", "kpmg", "gartner", "strategyand"];
 // Other sites only the owner reads, including everything under them.
-export const PERSON_ONLY_SITES = ["openai.com", "salesforce.com", "mistral.ai", "x.ai", "ycombinator.com", "carta.com", "forbes.com"];
+export const PERSON_ONLY_SITES = ["tcs.com", "weforum.org", "openai.com", "salesforce.com", "mistral.ai", "x.ai", "ycombinator.com", "carta.com", "forbes.com"];
 // Only this exact host. AWS documentation lives under it, on docs.aws.amazon.com, and is openly licensed.
 const PERSON_ONLY_EXACT = ["aws.amazon.com"];
 
 const bare = (host: string) => host.toLowerCase().replace(/\.+$/, "").replace(/^www\./, "");
 
+const isFirm = (host: string) => bare(host).split(".").some((part) => FIRMS.includes(part));
+
 export function isPersonOnly(host: string, more: string[] = []): boolean {
   const name = bare(host);
-  return name.split(".").some((part) => FIRMS.includes(part)) || PERSON_ONLY_SITES.some((site) => name === site || name.endsWith(`.${site}`)) || PERSON_ONLY_EXACT.includes(name) || more.some((other) => bare(other) === name);
+  return isFirm(name) || PERSON_ONLY_SITES.some((site) => name === site || name.endsWith(`.${site}`)) || PERSON_ONLY_EXACT.includes(name) || more.some((other) => bare(other) === name);
 }
 
 export function mayRead(source: Source, address: string, now: Situation): Answer {
   const no = (why: string): Answer => ({ ok: false, why });
   const url = URL.canParse(address) ? new URL(address) : null;
   if (!url || url.protocol !== "https:" || url.username || url.password || url.port) return no("The address is not a plain https address");
-  if (isPersonOnly(url.hostname, now.personOnlyHosts)) return no("Only the owner reads this site");
+  // A company's written permission opens its own exact host and nothing else. The firms above never open.
+  const permitted = source.permission_by && source.lane === "ask_first" && source.allowed_hosts.includes(url.hostname) && !isFirm(url.hostname) && !now.personOnlyHosts.some((host) => bare(host) === bare(url.hostname));
+  if (!permitted && isPersonOnly(url.hostname, now.personOnlyHosts)) return no("Only the owner reads this site");
   if (!source.lane) return no("The source has no lane yet");
   if (source.lane === "person_only") return no("Only the owner reads this source");
   if (!source.switched_on) return no("The source is switched off");
   if (source.stopped_on) return no("The owner stopped this publisher");
+  if (source.terms_changed_on) return no("Its terms have changed, and nobody has checked them yet");
   const age = source.terms_checked ? (Date.parse(now.today) - Date.parse(source.terms_checked)) / 86_400_000 : NaN;
   if (!(age >= 0)) return no("Its terms have not been checked");
   if (age > TERMS_LAST_DAYS) return no(`Its terms were last checked more than ${TERMS_LAST_DAYS} days ago`);

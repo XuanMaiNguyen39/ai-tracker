@@ -300,3 +300,40 @@ function sampleIdeas(idOf: (name: string) => string): NewIdeas {
     best: { "Newcomers first": way("proposal", "our_domain"), "Decision register": way("start_up", "open_field"), "Small-firm workshop": way("product", "open_field") },
   };
 }
+
+/** More made-up records, so every part of the owner's desk has something in it. The month used is the sample's open one, December 2026. */
+export async function addDeskSample(db: Db): Promise<void> {
+  const month = "2026-12-01";
+  await db.exec("begin; set local search_path = tracker");
+  try {
+    const run = await add(db, "run", { kind: "search", covers_month: month, started_on: "2026-12-14", cap_cents: 200, state: "finished", step: "search" });
+    const read = await add(db, "run", { kind: "one_click", covers_month: month, started_on: "2026-12-15", cap_cents: 400, state: "finished", step: "publish live" });
+    const find = (n: number, more: Record<string, unknown>) => add(db, "lead", { run_id: run, title: `Example report ${n}`, publisher: `Example Publisher ${n}`, url: `https://find${n}.example.com/report`, published: "2026-12-10", reason: "An example reason for looking at it.", ...more });
+    await find(1, { terms_result: "unclear", terms_url: "https://find1.example.com/terms" });
+    await find(2, { terms_result: "barred", terms_url: "https://find2.example.com/terms" });
+    const rule = { terms_result: "allowed", terms_url: "https://find3.example.com/terms", terms_clause: "You may read, copy and reuse this for any purpose.", test_passed: true };
+    const source = await add(db, "source", { id: "example-publisher-3", name: "Example Publisher 3", publisher: "Example Publisher 3", publisher_view: "press", url: "https://find3.example.com", lane: "ask_first", route: "single_page", clearance: "cleared", cleared_by: "Example Owner", cleared_on: "2026-12-14", basis: rule.terms_clause, terms_url: rule.terms_url, terms_checked: "2026-12-14", found_by: "scout", new_until: "2027-01-31", allowed_hosts: "{find3.example.com}" });
+    await find(3, { ...rule, decision: "added", decided_by: "rule", decided_on: "2026-12-14", source_id: source });
+    for (const n of [1, 2, 3]) await add(db, "document", { source_id: "example-start-ups", run_id: read, title: `Example article ${n}`, url: `https://startups.example.com/late${n}`, published: "2026-12-12", fingerprint: `late-${n}` });
+    await db.query("update source set may_ask = true, covers = 'Example reports', terms_say = 'Example terms.' where id = 'example-firm-a'");
+    await add(db, "source", { id: "example-off", name: "Example data service", publisher: "Example data service", publisher_view: "researcher", url: "https://off.example.com", lane: "open", route: "api", switched_on: false, needs_first: "A free account, and a key from it.", covers: "Example data", terms_say: "Free for any use.", terms_url: "https://off.example.com/terms", terms_checked: "2026-12-14" });
+
+    // A new theme with everything it needs except the owner's yes, and three changes to the themes there are.
+    const fresh = await add(db, "theme", { area_id: "people", name: "Example new theme (made up)", short_name: "Example new", meaning: "A made-up change, for testing the page.", joined_because: "Example reason for following it.", reader_question: "What would you do about this example?" });
+    await add(db, "theme_position", { theme_id: fresh, place: 2, from_month: month }, "theme_id");
+    await add(db, "claim", { theme_id: fresh, wording: "By the end of 2027, the made-up measure reaches its line.", in_plain_words: "We expect the made-up measure to reach its line.", deciding_reading: "The last reading of 2027", threshold: "Example line", decided_by: "Example Research", ends_on: "2027-12-31", starts_on: month, starting_outlook: 0.45, starting_reasons: "Example reasons for starting at 45%." });
+    for (const n of [1, 2]) {
+      const measure = await add(db, "measure", { theme_id: fresh, who_is_measured: `Example group ${n}`, question: `Example question ${n}`, unit: "%", source_id: "example-research" });
+      await add(db, "measure_reading", { measure_id: measure, read_on: "2026-11-30", value: 20 + n, sample: "Example sample", period: "November 2026", url: "https://research.example.com/measure" }, "measure_id");
+    }
+    const { rows } = await db.query<{ id: string }>("select id from theme where id <> $1 order by id", [fresh]);
+    const ids = rows.map((r) => r.id);
+    await add(db, "theme_proposal", { issue_id: month, kind: "joined", themes: `{${fresh}}`, title: "Start following Example new theme", reason: "Five made-up signals now point to it." });
+    await add(db, "theme_proposal", { issue_id: month, kind: "merged", themes: `{${ids[2]},${ids[3]}}`, title: "Join two made-up business themes into one", reason: "The same made-up signals now move both." });
+    await add(db, "theme_proposal", { issue_id: month, kind: "left", themes: `{${ids[5]}}`, title: "Stop following Example models", reason: "No made-up signal for three months." });
+    await db.exec("commit");
+  } catch (error) {
+    await db.exec("rollback");
+    throw error;
+  }
+}

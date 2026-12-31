@@ -2,6 +2,7 @@
 // The reasons are in the architecture's Vendor plan and Start-up plan. Changing a line here changes what may be read,
 // so it needs the owner's word first.
 import type { Db } from "../db/migrate.ts";
+import { TERMS } from "./terms.ts";
 
 const DECIDED = "2026-12-30";
 const PRIVATE_USE = "for private, non-commercial use";
@@ -29,7 +30,7 @@ const cleared = (id: string, name: string, publisher: string, view: string, url:
 const personOnly = (id: string, name: string, publisher: string, view: string, url: string, order: number, more: Record<string, unknown> = {}): Row =>
   ({ id, name, publisher, publisher_view: view, url, lane: "person_only", clearance: "none", route: "owner_reads", storage_rule: "notes_only", allowed_hosts: [], adapter: null, read_every: "month", reading_order: order, ...more });
 
-export const REGISTER: Row[] = [
+const RULES: Row[] = [
   // Automatic: open licences and public records
   open("arxiv", "arXiv papers", "arXiv", "researcher", "https://arxiv.org", { route: "api", adapter: "arxiv", allowed_hosts: ["export.arxiv.org"], rate_limit: "One request every 3 seconds", terms_url: "https://info.arxiv.org/help/api/tou.html" }),
   open("sec-edgar", "US company filings", "US SEC filings", "government", "https://www.sec.gov", { route: "api", adapter: "sec", allowed_hosts: ["data.sec.gov", "www.sec.gov"], contact_required: true, rate_limit: "At most 10 requests a second", terms_url: "https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data" }),
@@ -37,6 +38,27 @@ export const REGISTER: Row[] = [
   open("aws-docs", "AWS documentation changes", "AWS documentation", "vendor", "https://docs.aws.amazon.com", { route: "feed", adapter: "feed", allowed_hosts: ["docs.aws.amazon.com"] }),
   open("epoch", "Epoch AI model data", "Epoch AI", "researcher", "https://epoch.ai/data", { route: "data_file", adapter: "epoch", allowed_hosts: ["epoch.ai"], credit_line: "Epoch AI, CC BY 4.0", terms_url: "https://epoch.ai/data" }),
   open("hiring-lab", "Indeed Hiring Lab AI tracker", "Indeed Hiring Lab", "researcher", "https://github.com/hiring-lab/ai-tracker", { route: "data_file", adapter: "hiring-lab", allowed_hosts: ["raw.githubusercontent.com"], credit_line: "Indeed Hiring Lab, CC BY 4.0", terms_url: "https://github.com/hiring-lab/ai-tracker" }),
+  open("anthropic-index", "Anthropic Economic Index", "Anthropic Economic Index", "vendor", "https://huggingface.co/datasets/Anthropic/EconomicIndex", { route: "data_file", allowed_hosts: ["huggingface.co"], credit_line: "Anthropic Economic Index", storage_rule: "metadata_only" }),
+  open("state-of-ai", "State of AI Report", "State of AI Report", "researcher", "https://www.stateof.ai", { route: "single_page", allowed_hosts: ["www.stateof.ai"], credit_line: "State of AI Report, CC BY 4.0", read_every: "year" }),
+  open("sec-form-d", "US start-up funding", "US SEC Form D data", "government", "https://www.sec.gov/data-research/sec-markets-data/form-d-data-sets", { route: "data_file", allowed_hosts: ["www.sec.gov"], contact_required: true, read_every: "quarter", start_up_source: true }),
+  open("github-graph", "GitHub Innovation Graph", "GitHub Innovation Graph", "vendor", "https://github.com/github/innovationgraph", { route: "data_file", allowed_hosts: ["raw.githubusercontent.com"], read_every: "quarter" }),
+  open("stack-overflow", "Stack Overflow survey", "Stack Overflow", "researcher", "https://survey.stackoverflow.co", { route: "data_file", allowed_hosts: ["survey.stackoverflow.co"], credit_line: "Stack Overflow, ODbL 1.0", storage_rule: "metadata_only", read_every: "year" }),
+  // Cleared by the owner on 31 December 2026
+  open("bank-of-england", "Bank of England", "Bank of England", "government", "https://www.bankofengland.co.uk", { route: "single_page", allowed_hosts: ["www.bankofengland.co.uk"], storage_rule: "metadata_only" }),
+  open("eurostat", "Eurostat", "Eurostat", "government", "https://ec.europa.eu/eurostat", { route: "data_file", allowed_hosts: ["ec.europa.eu"], credit_line: "Eurostat", read_every: "year" }),
+  open("gov-uk", "GOV.UK", "GOV.UK", "government", "https://www.gov.uk", { route: "single_page", allowed_hosts: ["www.gov.uk"], credit_line: "Contains public sector information licensed under the Open Government Licence v3.0" }),
+  open("ncsc-nz", "New Zealand cyber agency", "NCSC New Zealand", "government", "https://www.ncsc.govt.nz", { route: "single_page", allowed_hosts: ["www.ncsc.govt.nz"], credit_line: "NCSC New Zealand, CC BY 4.0" }),
+  open("ncsc-uk", "UK cyber agency", "NCSC UK", "government", "https://www.ncsc.gov.uk", { route: "single_page", allowed_hosts: ["www.ncsc.gov.uk"], credit_line: "Contains public sector information licensed under the Open Government Licence v3.0" }),
+  open("cisa", "US cyber agency", "CISA", "government", "https://github.com/cisagov/kev-data", { route: "data_file", allowed_hosts: ["raw.githubusercontent.com"] }),
+  open("our-world-in-data", "Our World in Data", "Our World in Data", "researcher", "https://ourworldindata.org", { route: "data_file", allowed_hosts: ["ourworldindata.org"], credit_line: "Our World in Data, CC BY 4.0", storage_rule: "metadata_only", read_every: "year" }),
+  open("us-census", "US Census Bureau", "US Census Bureau", "government", "https://www.census.gov", { route: "data_file", allowed_hosts: ["www.census.gov"], storage_rule: "metadata_only" }),
+  // Agreed, but each one needs something first, so all of these are switched off
+  open("cloudflare-radar", "Cloudflare Radar", "Cloudflare Radar", "vendor", "https://radar.cloudflare.com", { route: "api", switched_on: false, storage_rule: "metadata_only" }),
+  open("eur-lex", "EUR-Lex", "EUR-Lex", "government", "https://eur-lex.europa.eu", { route: "api", switched_on: false, storage_rule: "metadata_only" }),
+  open("gdelt", "GDELT", "GDELT", "researcher", "https://www.gdeltproject.org", { route: "api", switched_on: false, storage_rule: "metadata_only" }),
+  open("microsoft-docs", "Microsoft documentation", "Microsoft documentation", "vendor", "https://github.com/MicrosoftDocs", { route: "data_file", switched_on: false, storage_rule: "metadata_only" }),
+  open("openalex", "OpenAlex", "OpenAlex", "researcher", "https://openalex.org", { route: "api", switched_on: false, storage_rule: "metadata_only" }),
+  open("openrouter", "OpenRouter", "OpenRouter", "vendor", "https://openrouter.ai", { route: "api", switched_on: false, storage_rule: "metadata_only" }),
 
   // One click: cleared by the owner
   cleared("nvidia", "NVIDIA newsroom", "NVIDIA", "vendor", "https://nvidianews.nvidia.com", "Its feeds are offered for individual, non-commercial use", { route: "feed", adapter: "feed", feed_only: true, allowed_hosts: ["nvidianews.nvidia.com"], terms_url: "https://www.nvidia.com/en-us/about-nvidia/rss/" }),
@@ -56,25 +78,38 @@ export const REGISTER: Row[] = [
   personOnly("pwc", "PwC insights", "PwC", "consultant", "https://www.pwc.com", 3, { link_rule: "home_page_only" }),
   personOnly("kpmg", "KPMG insights", "KPMG", "consultant", "https://kpmg.com", 4),
   personOnly("gartner", "Gartner newsroom", "Gartner", "consultant", "https://www.gartner.com", 5),
-  personOnly("openai", "OpenAI news", "OpenAI", "vendor", "https://openai.com", 6),
-  personOnly("aws-whats-new", "AWS What's New", "AWS news", "vendor", "https://aws.amazon.com", 7),
-  personOnly("salesforce-news", "Salesforce news", "Salesforce", "vendor", "https://www.salesforce.com", 8),
-  personOnly("mistral", "Mistral news", "Mistral", "vendor", "https://mistral.ai", 9),
-  personOnly("xai", "xAI news", "xAI", "vendor", "https://x.ai", 10),
-  personOnly("yc-requests", "Y Combinator Requests for Startups", "Y Combinator", "press", "https://www.ycombinator.com", 11, { read_every: "quarter", start_up_source: true }),
-  personOnly("carta", "Carta State of Private Markets", "Carta", "researcher", "https://carta.com", 12, { read_every: "quarter", start_up_source: true }),
-  personOnly("forbes-ai-50", "Forbes AI 50", "Forbes", "press", "https://www.forbes.com", 13, { read_every: "year", start_up_source: true }),
+  personOnly("openai", "OpenAI news", "OpenAI", "vendor", "https://openai.com", 6, { may_ask: true }),
+  personOnly("aws-whats-new", "AWS What's New", "AWS news", "vendor", "https://aws.amazon.com", 7, { may_ask: true }),
+  personOnly("salesforce-news", "Salesforce news", "Salesforce", "vendor", "https://www.salesforce.com", 8, { may_ask: true }),
+  personOnly("mistral", "Mistral news", "Mistral", "vendor", "https://mistral.ai", 9, { may_ask: true }),
+  personOnly("xai", "xAI news", "xAI", "vendor", "https://x.ai", 10, { may_ask: true }),
+  personOnly("yc-requests", "Y Combinator Requests for Startups", "Y Combinator", "press", "https://www.ycombinator.com", 11, { read_every: "quarter", due_months: [3, 6, 9, 12], start_up_source: true }),
+  personOnly("carta", "Carta State of Private Markets", "Carta", "researcher", "https://carta.com", 12, { read_every: "quarter", due_months: [1, 4, 7, 10], start_up_source: true }),
+  personOnly("forbes-ai-50", "Forbes AI 50", "Forbes", "press", "https://www.forbes.com", 13, { read_every: "year", due_months: [4], start_up_source: true }),
+  personOnly("tcs", "TCS", "TCS", "vendor", "https://www.tcs.com", 14, { read_every: "quarter", due_months: [2, 5, 8, 11] }),
+  personOnly("wef-jobs", "World Economic Forum", "World Economic Forum", "researcher", "https://www.weforum.org", 15, { read_every: "when_new", due_next: "2027-01-01" }),
 ];
 
-/** Puts the register in the database. It never brings back a source the owner has stopped, switched off or withdrawn. Needs the owner's rights. */
+/** The rules above, with the words the owner sees beside each one. */
+export const REGISTER: Row[] = RULES.map((row) => {
+  const line = TERMS.find(([id]) => id === row.id);
+  if (!line) throw new Error(`terms.ts says nothing about ${row.id}`);
+  const [, name, checked, covers, say, keep, needs, because, terms] = line;
+  return { ...row, name, terms_checked: checked, covers, terms_say: say, how_we_keep: keep, needs_first: needs, basis: row.lane === "ask_first" ? row.basis : because, terms_url: terms };
+});
+
+/**
+ * Puts the register in the database. What the owner has done on the Sources page wins: it never brings back a source they stopped, switched off or
+ * withdrew, never takes back a written permission they recorded, and never sets an older date for the terms. Needs the owner's rights.
+ */
 export async function syncRegister(db: Db): Promise<void> {
   for (const row of REGISTER) {
     const names = Object.keys(row);
-    const keep = ["id", "name", "publisher", "publisher_view", "switched_on"];
+    const keep = ["id", "publisher", "publisher_view", "switched_on", "due_next"];
     const changes = names.filter((name) => !keep.includes(name)).map((name) => `${name} = ${name === "terms_checked" ? "greatest(source.terms_checked, excluded.terms_checked)" : `excluded.${name}`}`);
     await db.query(
       `insert into tracker.source (${names.join(", ")}) values (${names.map((_, i) => `$${i + 1}`).join(", ")})
-       on conflict (id) do update set ${changes.join(", ")} where source.clearance <> 'withdrawn' and source.stopped_on is null`,
+       on conflict (id) do update set ${changes.join(", ")} where source.clearance <> 'withdrawn' and source.stopped_on is null and source.permission_by is null`,
       Object.values(row),
     );
   }

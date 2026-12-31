@@ -221,7 +221,8 @@ test("at the limit no new session starts, and what was not done is said", async 
   const s = await go(platform);
   assert.ok(s.ranShort && s.cents <= 60);
   assert.equal((await all("select step from tracker.run limit 1"))[0].step, "Published. The spending limit left some work undone");
-  assert.ok((await count("document where carried_to = '2027-02-01'")) > 0, "unread documents wait for next month");
+  assert.equal(await count("document where carried_to is not null"), 0, "unread documents carry over only when the owner adds them");
+  assert.ok((await count("document where read_state = 'unread'")) > 0);
 });
 
 test("it can stop before scoring, and go on later without paying for the first half again", async () => {

@@ -31,7 +31,6 @@ type Part = { at: string; text: string };
 const SHORT = Symbol("short of money");
 
 export const sentences = (text: string) => text.split(/(?<=[.!?])\s+(?=[A-Z0-9"\u201c{])/).map((s) => s.trim()).filter(Boolean);
-const nextMonth = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1)).toISOString().slice(0, 10);
 
 export function textOf(folder: string, doc: { source_id: string; run_id: string; fingerprint: string }): string | null {
   const at = places(doc.source_id, doc.run_id, doc.fingerprint);
@@ -39,7 +38,7 @@ export function textOf(folder: string, doc: { source_id: string; run_id: string;
   return null;
 }
 
-/** Documents waiting for this month: from its collections, or carried over from the month before. */
+/** Documents waiting for this month: from its collections, or carried over by the owner. What the limit left unread stays behind unless the owner adds it on the desk. */
 export async function waiting(db: Db, runs: string[], month: string): Promise<DocRow[]> {
   const { rows } = await db.query<DocRow>(
     `select d.id::int, d.run_id, d.source_id, s.publisher as source, d.title, d.url, d.published::text, d.fingerprint, s.start_up_source as start_up, coalesce(s.new_until >= tracker.today(), false) as is_new
@@ -212,8 +211,6 @@ class Research {
     const first = new Set([...kept.filter((r) => r.start_up || by.get(r.id)!.start_up).slice(0, HELD), ...kept.filter((r) => by.get(r.id)!.is_new).slice(0, HELD)]);
     for (const r of kept) if (first.size < KEEP) first.add(r);
     const chosen = kept.filter((r) => first.has(r)).map((r) => by.get(r.id)!);
-    const late = kept.filter((r) => !first.has(r)).map((r) => r.id);
-    await this.db.query("update tracker.document set carried_to = $2 where id = any($1) and read_state = 'unread'", [late, nextMonth(this.month)]);
     return { chosen, headlines: saved!.headlines, topics: new Map(sorted.map((r) => [r.id, r.topic])) };
   }
 
@@ -240,8 +237,6 @@ class Research {
       }, (db, value) => (value ? this.#mark(db, [doc.id], "read") : Promise.resolve()));
       if (result) found.set(doc.id, result);
     });
-    const unread = chosen.filter((d) => !found.has(d.id)).map((d) => d.id);
-    await this.db.query("update tracker.document set carried_to = $2 where id = any($1) and read_state = 'unread'", [unread, nextMonth(this.month)]);
 
     await this.#step("Matching findings with what is already tracked");
     // One at a time and oldest first, so a later report of the same news finds the item the first one made.
