@@ -2,7 +2,7 @@
 
 ## Status
 
-| Part | State on 30 December 2026 |
+| Part | State on 1 January 2027 |
 |---|---|
 | Claude Code project | Ready |
 | `ant` and `uv` on this Mac | Installed (2.24.0 and 0.14.0) |
@@ -16,6 +16,7 @@
 | Node.js 26.15.1 and GitHub's `gh` 2.108.0 | Installed in `~/.local/opt`, linked from `~/.local/bin` |
 | Website (`web/`) | Online on Vercel's free plan with every address locked. The owner's sign-in works (package 0 accepted) |
 | Screens (`web/src/`) | All reading screens, search and a look-only owner's desk are built, tested and online behind the lock (package 2, accepted 30 December 2026) |
+| On My Radar (`web/src/app/`) | The radar, Signals, Ideas, Skills, a page for each theme, the owner's desk and Sources are built and tested on this Mac. Not online yet |
 | Neon's command-line tool 9.26.0 | Installed with `npm i -g neon`. Signed in through the browser, and linked to the trial project (`web/.neon`, not in Git). To undo: `neon profile remove DEFAULT`, then `npm rm -g neon` |
 | Database (`web/db/`) | Tables, rules, access roles and made-up sample data are written and tested. The online trial database on Neon's free plan holds the private trial records |
 | Collector (`web/collector/`) | Working, on this Mac only (package 3). First real reading on 30 December 2026: all 13 sources answered, and titles, links and dates went into the online database. `npm run collect -- only <source>` reads one again |
