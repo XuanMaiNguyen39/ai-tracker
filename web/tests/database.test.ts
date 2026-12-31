@@ -257,7 +257,7 @@ test("quotes stay with the owner, and the pipeline sees only saved notes", async
 
 test("a reader role reaches views only, and sees no private field", async () => {
   const tables = (await all("select table_name from information_schema.tables where table_schema = 'tracker'")).map((t) => t.table_name);
-  assert.equal(tables.length, 52);
+  assert.equal(tables.length, 54);
   for (const role of ["reader", "public_reader"]) for (const table of tables) await refused(role, `select from tracker.${table}`, DENIED);
   for (const view of ["items", "sources"]) await refused("public_reader", `select from pilot.${view}`, DENIED);
   for (const role of ["reader", "public_reader"]) await refused(role, `insert into ${role === "reader" ? "pilot" : "public_site"}.finds (title) values ('x')`, /permission denied|cannot insert/);
@@ -295,4 +295,23 @@ test("on_map is worked out, and unscored and archived items stay in the calendar
   assert.deepEqual([get("Finance chat tool").status, get("Finance chat tool").on_map], ["archived", false]);
   assert.equal(get("Contract review").label, "Promising"); // held: the blind score fell short of Gold
   assert.equal(rows.length, 13); // the candidate is not shown
+});
+
+test("an idea keeps its whole path: four ways of looking, a reason when it goes, and proof before it is a best guess", async () => {
+  const path = (more: string) => `update idea_path set ${more} where id = (select min(id) from idea_path where outcome = 'kept' and timing = 'no_rush' and rank is null)`;
+  await refused("pipeline", path("outcome = 'dropped'"), /a_dropped_idea_has_a_reason/);
+  await refused("pipeline", path("outcome = 'dropped', reason = 'free_version', outcome_note = 'One exists'"), /a_free_version_has_its_link/);
+  await refused("pipeline", path("outcome = 'merged', outcome_note = 'Joined'"), /a_merged_idea_names_the_other/);
+  await refused("pipeline", path("does = null"), /a_kept_idea_is_shaped_and_weighed/);
+  await refused("pipeline", path("timing = 'soon'"), /too_slow_is_worked_out/);
+  await refused("pipeline", path("rank = 3, example_points = 0"), /a_best_guess_has_proof|duplicate key/);
+  await assert.rejects(as("pipeline", async () => {
+    await db.query("insert into idea_signal (issue_id, item_id, run_id, place, question) select issue_id, (select id from item where id not in (select item_id from idea_signal) limit 1), run_id, 5, 'What if?' from idea_signal limit 1");
+    await db.query("set constraints all immediate");
+  }), /each of the four ways/);
+  await assert.rejects(as("pipeline", async () => {
+    await db.query("select freeze_issue('2026-12-01')");
+    await db.query("update idea_path set says = 'Changed after the month closed'");
+  }), /never changes/);
+  assert.equal((await allowed("reader", "select * from pilot.best_ideas")).length, 3);
 });

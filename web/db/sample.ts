@@ -3,6 +3,8 @@
 // Never load it into the live database: real records are never deleted, so it could not be taken out again.
 import assert from "node:assert/strict";
 import { add, addScore, fillEmpty } from "./fill.ts";
+import { addIdeas, type NewIdeas, type WayForward } from "./ideas.ts";
+import type { Angle, Does } from "../src/lib/ideas.ts";
 import type { Db } from "./migrate.ts";
 import { addPageTexts, addTheme, addVersions, updateOutlooks, type NewTheme } from "./radar.ts";
 import { addRating, addRatingVersions, type NewRating } from "./rating.ts";
@@ -92,7 +94,7 @@ async function fill(db: Db) {
     add(db, "report_finding", { source_id: source, run_id: runId, published, url: link(source, "report"), claims_checked_at: published, live_at: published, about_itself: false, sample: "not stated", ...(await origin(source, runId, "Example report", published)), ...more });
 
   /** Advice, topic readings, ideas and skills for one month. */
-  const writeUp = async (month: string, runId: string, items: string[], findings: string[]) => {
+  const writeUp = async (month: string, runId: string, items: string[], findings: string[], withIdeas = true) => {
     await add(db, "issue", { month }, "month");
     const live = { issue_id: month, run_id: runId, claims_checked_at: month, live_at: month };
     const rest = async (column: string, id: number, on: string[]) => {
@@ -107,7 +109,7 @@ async function fill(db: Db) {
       const id = await add(db, "topic_reading", { ...live, topic, nothing_new: quiet, where_it_stands: quiet ? "Nothing new this month." : "Example: use is growing faster than proof.", missing_proof: "An independent study over a full year." });
       if (!quiet) await rest("topic_reading_id", id, [items[n % items.length]!]);
     }
-    for (const [n, kind] of ["start_up", "product", "proposal"].entries()) {
+    if (withIdeas) for (const [n, kind] of ["start_up", "product", "proposal"].entries()) {
       const id = await add(db, "idea", { ...live, kind, field: n ? "our_domain" : "open_field", title: `Example ${kind.replace("_", "-")} idea`, problem: "Made-up problem.", who_pays: "A made-up buyer.", why_now: "Costs fell.", first_test: "Ask three possible buyers.", proves_it_wrong: "None would pay." });
       await rest("idea_id", id, [items[n % items.length]!]);
     }
@@ -203,7 +205,8 @@ async function fill(db: Db) {
   ids["Reasoning model"] = await addItem(alert, { name: "Reasoning model", title: "A new model plans longer tasks", on: "2026-12-09", org: "Example Labs", topic: "models_agents", news: "The model finished longer tasks in the maker’s own tests.", do: "Try it on a task that failed before.", for: "engineer", source: "example-vendor", marker: "breakthrough", status: "provisional" });
   await add(db, "alert", { item_id: idOf("Reasoning model"), run_id: alert, event: "new_capability", what_is_unknown: "No one outside the maker has tested it." });
   await add(db, "item", { run_id: december, title: "A link waiting to be checked", owner_note: "Example note from the owner" });
-  await writeUp("2026-12-01", december, [idOf("Helpdesk assistants"), idOf("Claims automation"), idOf("Voice agent")], [platform, firmA]);
+  await writeUp("2026-12-01", december, [idOf("Helpdesk assistants"), idOf("Claims automation"), idOf("Voice agent")], [platform, firmA], false);
+  await addIdeas(db, "2026-12-01", december, "2026-12-20", sampleIdeas(idOf));
   const fresh = await evidence(idOf("Claims automation"), "example-research", december, "2026-12-14", { finding: "Made-up accounts show the saving lasted a second year", kind: "study", proof: 4 });
   assert.ok(fresh);
   await signal("2026-12-01", december, "Claims automation", "Example returns", "supports");
@@ -221,4 +224,35 @@ async function fill(db: Db) {
 
   const search = await run("search", "2026-12-09");
   await add(db, "lead", { run_id: search, title: "State of Example Payments", publisher: "Example Payments", url: "https://payments.example.com/report", published: "2026-12-02", topic: "enterprise_value", reason: "Measured on its own payment records", test_answers: { on_search: { own_evidence: true, stated_method: true, right_to_know: true, recent_and_open: true } }, test_passed: true, terms_result: "unclear" });
+}
+
+/** Three signals looked at four ways: ideas kept, dropped for each reason, and merged. */
+function sampleIdeas(idOf: (name: string) => string): NewIdeas {
+  const link = "https://research.example.com/news";
+  const idea = (angle: Angle, name: string, more: object) => ({ angle, saw: `A made-up finding about ${name.toLowerCase()}.`, name, says: `A made-up idea called ${name.toLowerCase()}.`, ...more });
+  const kept = (does: Does, form: string, alone: boolean, points: number, count = 1) => ({ does, form, alone, aloneWhy: alone ? "One person can draft it." : "It needs a team’s records.", freeCheckedOn: "2026-12-20", ...(points ? { example: { note: "A made-up company did this and measured the result.", exact: false, points, count } } : {}) });
+  const way = (kind: WayForward["kind"], field: WayForward["field"]): WayForward => ({
+    kind, field, problem: "Made-up problem.", who_pays: "A made-up buyer.", why_now: "Costs fell.", first_test: "Ask three possible buyers.", proves_it_wrong: "None would pay.", ai_does: ["Drafts a first version"], people_do: ["Check the draft"],
+    resources: [{ name: "Example tool", what: "Free, made-up software.", link }, { name: "One team’s records", what: "With permission to use them.", link: null }],
+    similar_example: { who: "Example Insurance", found: "It saved a made-up 8%.", limits: "It was a different kind of company.", link }, warning_case: { who: "Example Retail", found: "It brought people back after complaints.", instead: "Keep a person there for hard cases.", link },
+    role_uses: { consultant: "Offer a made-up trial.", engineer: "Build a made-up helper.", student: "Explain it in one page." },
+  });
+  return {
+    sample: true,
+    signals: [
+      { item: idOf("Helpdesk assistants"), question: "What if the tool helps new staff most?", ideas: [
+        idea("affected", "Newcomers first", { ...kept("automate", "prototype", false, 65), link }), idea("best_worst", "Handover map", kept("automate", "prototype", false, 0)),
+        idea("closer", "Local buying guide", { dropped: { reason: "guesswork", note: "We found no local results, so it would be guesswork." } }), idea("lasts", "Value check", kept("challenge", "report", false, 30)),
+      ] },
+      { item: idOf("Claims automation"), question: "Who loses if only large firms can afford it?", ideas: [
+        idea("affected", "Small-firm workshop", { ...kept("explain", "workshop", true, 48), next: { on: "2027-06-01", link } }), idea("best_worst", "Claims adviser", { dropped: { reason: "evidence_against", note: "The evidence points against it." } }),
+        idea("closer", "Industry page", { ...kept("explain", "small website", true, 0), next: { on: "2027-06-01", link } }), idea("lasts", "Starter list", { merged: { into: "Small-firm workshop", note: "Joined with the Small-firm workshop." } }),
+      ] },
+      { item: idOf("Record-keeping rule"), question: "Who loses if a company finds out too late?", ideas: [
+        idea("affected", "Readiness review", { ...kept("track", "workshop", false, 80), next: { on: "2027-02-01", link } }), idea("best_worst", "Rules checker", { dropped: { reason: "free_version", note: "A made-up office already offers one, free.", free: link }, freeCheckedOn: "2026-12-20" }),
+        idea("closer", "Local rules guide", { dropped: { reason: "guesswork", note: "It would be guesswork." } }), idea("lasts", "Decision register", { ...kept("track", "template", true, 56), next: { on: "2027-02-01", link } }),
+      ] },
+    ],
+    best: { "Newcomers first": way("proposal", "our_domain"), "Decision register": way("start_up", "open_field"), "Small-firm workshop": way("product", "open_field") },
+  };
 }

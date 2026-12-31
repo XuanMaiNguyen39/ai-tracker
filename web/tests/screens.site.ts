@@ -17,7 +17,7 @@ type Site = keyof typeof PORTS;
 const LAPTOP = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 844 };
 const SMALLEST = { width: 320, height: 640 };
-const PAGES = ["/", "/map", "/items/ITEM-0001", "/items/ITEM-0008", "/ideas", "/skills", "/search", "/search?q=nothing-like-this", "/desk", "/desk/sources"];
+const PAGES = ["/", "/map", "/items/ITEM-0001", "/items/ITEM-0008", "/skills", "/search", "/search?q=nothing-like-this", "/desk", "/desk/sources"];
 
 const servers: ChildProcess[] = [];
 let browser: Browser;
@@ -403,7 +403,7 @@ for (const [name, view] of [["a wide window", { width: 1440, height: 820 }], ["a
 });
 
 test("No page scrolls sideways on the narrowest phone", async () => {
-  for (const path of ["/radar", "/signals"]) {
+  for (const path of ["/radar", "/signals", "/ideas", ...[1, 2, 3, 4, 5, 6, 7].map((n) => `/ideas?step=${n}`)]) {
     const page = await open(path, { view: { width: 360, height: 640 } });
     assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, path);
     await page.context().close();
@@ -472,5 +472,95 @@ test("Signals works without JavaScript and before there is anything to show", as
   await still.context().close();
   const empty = await open("/signals", { site: "empty" });
   await empty.getByText("No signals yet.").first().waitFor();
+  await empty.context().close();
+});
+
+// Ideas
+for (const [name, view] of [["a wide window", { width: 1440, height: 820 }], ["a short laptop", SHORT_LAPTOP]] as const) test(`The Ideas opening and its first six steps each fit one screen on ${name}`, async () => {
+  const page = await open("/ideas", { view });
+  const high = () => page.evaluate(() => document.querySelector(".first-view")!.getBoundingClientRect().height);
+  assert.ok((await high()) <= view.height + 1);
+  await page.getByRole("button", { name: "Skip the opening" }).click();
+  await page.getByRole("button", { name: "Start the walkthrough" }).click();
+  for (let n = 1; n <= 6; n++) {
+    await page.locator('.step-row [aria-current="step"] b', { hasText: String(n) }).waitFor();
+    assert.ok((await high()) <= view.height + 1, `step ${n} is ${await high()} high`);
+    await page.getByRole("button", { name: /^Next: / }).click();
+  }
+  await page.getByRole("heading", { name: "Try your own" }).waitFor();
+  await page.context().close();
+});
+
+test("Every idea is shown with its reason, and a choice made in one step follows into the next", async () => {
+  const page = await open("/ideas?step=1");
+  await page.getByRole("button", { name: /Claims automation/ }).click();
+  await page.getByRole("button", { name: /^Next: / }).click();
+  await page.getByRole("button", { name: /Best and worst/ }).click();
+  await page.locator(".answer").getByText("Claims adviser", { exact: true }).waitFor();
+  await page.getByRole("button", { name: /^Next: / }).click();
+  assert.equal(await page.locator("[data-here] strong").innerText(), "Claims adviser");
+  assert.equal(await page.locator(".verdict-card").count(), 12);
+  for (const card of await page.locator('[data-outcome="dropped"], [data-outcome="merged"]').allInnerTexts()) assert.match(card, /(Dropped|Merged)\. \S+/);
+  assert.equal(await page.locator(".verdict-card", { hasText: "Rules checker" }).getByRole("link", { name: "See it" }).count(), 1);
+  await page.getByRole("button", { name: "Step 5 Weigh" }).click();
+  await page.locator(".weigh-cell[data-out]").getByText("Readiness review").waitFor();
+  await page.context().close();
+});
+
+test("The best guesses are in order of proof, and choosing one shows its way forward with the others in reach", async () => {
+  const page = await open("/ideas?step=6");
+  assert.deepEqual(await page.locator(".guess h3").allInnerTexts(), ["Newcomers first", "Decision register", "Small-firm workshop"]); // the 80-point review was ruled out as too slow
+  await page.getByRole("button", { name: "Choose this idea" }).nth(1).click();
+  for (const name of ["What AI does", "What people do", "What you need", "Who has done this", "First test", "Your way in"]) await page.getByRole("heading", { name }).waitFor();
+  await page.locator(".others").getByRole("button", { name: "Newcomers first" }).click();
+  await page.locator(".chosen").getByRole("heading", { name: "Newcomers first" }).waitFor();
+  await page.context().close();
+});
+
+test("A visitor can finish their own idea without typing, copy it, and nothing is sent or saved", async () => {
+  const page = await open("/ideas?step=7");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const sent: string[] = [];
+  page.on("request", (r) => { if (r.method() !== "GET") sent.push(r.url()); });
+  const press = (name: string) => page.locator(".own").getByRole("button", { name, exact: true }).click();
+  const next = () => page.getByRole("button", { name: /^Next: / }).click();
+  await page.getByLabel("Search the signals").fill("claims");
+  await page.locator(".signal-list button").first().click();
+  await press("Who loses if"); await press("nobody checks the results?"); await next();
+  await press("New Zealand"); await press("Finance"); await next();
+  await press("Small firms"); await press("Check it is right"); await press("A plain guide for finance in New Zealand"); await next();
+  await page.getByLabel(/A plain guide/).selectOption({ label: "Drop it: it would be guesswork" }); await next();
+  await press("Help small firms check it is right"); await press("Track");
+  await page.locator(".own").getByRole("button", { name: "Dashboard Good fit" }).click(); await next();
+  await press("Several weeks"); await press("Within 3 months");
+  await page.getByText("This one may arrive too late.").waitFor(); await next();
+  await press("Nobody yet that I found"); await press("Ask one firm if it would pay");
+  await press("Copy my idea");
+  await page.getByRole("button", { name: "Copied" }).waitFor();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  for (const line of ["Idea: Help small firms check it is right", "Question: Who loses if nobody checks the results?", "(dropped: it would be guesswork)", "Form: Dashboard", "Check: this may arrive too late.", "First test: Ask one firm if it would pay"]) assert.ok(copied.includes(line), line);
+  assert.deepEqual(sent, []);
+  assert.ok(!(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).includes("small firms"));
+  await page.context().close();
+});
+
+test("The Ideas page has no accessibility faults in any step, on both sizes", async () => {
+  for (const view of [SMALL_LAPTOP, PHONE]) for (let n = 0; n <= 7; n++) {
+    const page = await open(`/ideas?step=${n}`, { view });
+    if (!n) await page.getByRole("button", { name: "Skip the opening" }).click();
+    if (n === 6) await page.getByRole("button", { name: "Choose this idea" }).first().click();
+    await page.waitForTimeout(2100);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    assert.deepEqual(violations.map((v) => `step ${n}, ${view.width}: ${v.id}: ${v.nodes.map((x) => x.target).join(" ")}`), []);
+    await page.context().close();
+  }
+});
+
+test("Ideas works without JavaScript and before there is anything to show", async () => {
+  const still = await open("/ideas?step=3", { scripts: false });
+  assert.equal(await still.locator(".verdict-card").count(), 12);
+  await still.context().close();
+  const empty = await open("/ideas", { site: "empty" });
+  await empty.getByText("No ideas yet.").waitFor();
   await empty.context().close();
 });
