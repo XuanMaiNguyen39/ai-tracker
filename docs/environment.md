@@ -16,7 +16,7 @@
 | Node.js 26.15.1 and GitHub's `gh` 2.108.0 | Installed in `~/.local/opt`, linked from `~/.local/bin` |
 | Website (`web/`) | Online on Vercel's free plan with every address locked. The owner's sign-in works (package 0 accepted) |
 | Screens (`web/src/`) | All reading screens, search and a look-only owner's desk are built, tested and online behind the lock (package 2, accepted 30 December 2026) |
-| On My Radar (`web/src/app/`) | The radar, Signals, Ideas, Skills, a page for each theme, the owner's desk and Sources are built and tested on this Mac. Not online yet |
+| On My Radar (`web/src/app/`) | The radar, Signals, Ideas, Skills, a page for each theme, the owner's desk and Sources are built, tested and online behind the lock since 1 January 2027 |
 | Neon's command-line tool 9.26.0 | Installed with `npm i -g neon`. Signed in through the browser, and linked to the trial project (`web/.neon`, not in Git). To undo: `neon profile remove DEFAULT`, then `npm rm -g neon` |
 | Database (`web/db/`) | Tables, rules, access roles and made-up sample data are written and tested. The online trial database on Neon's free plan holds the private trial records |
 | Collector (`web/collector/`) | Working, on this Mac only (package 3). First real reading on 30 December 2026: all 13 sources answered, and titles, links and dates went into the online database. `npm run collect -- only <source>` reads one again |
@@ -60,6 +60,7 @@ Run these in `web/`. All are free.
 | `npm run typecheck` | Checks that the parts of the code fit together |
 | `DATABASE_URL=... npm run db:migrate` | Builds or updates the online database. Without an address it only tries the steps on a throwaway one |
 | `npm run db:local -- sample` | Builds a throwaway database of made-up records in `web/.local/`. Use `trial` for the private real ones |
+| `npm run db:online -- update` | Brings an online database that holds the first version up to On My Radar. It deletes nothing, and undoes its additions if it is interrupted. Keep the Mac's lid open. Already done on 1 January 2027 |
 | `npm run db:online` | The owner runs this once, to fill a new Neon database with the trial records and connect the website |
 | `npm run build && npm run test:site` | Builds the site, then visits it as a stranger and as the owner. It opens every page in Chrome at three sizes and checks accessibility and each special state |
 

@@ -51,3 +51,5 @@ They are not copied here, so there is one version of each. Decisions made while 
 | B43 | 2027-01-01 | Months for sources that come a few times a year are first guesses: Carta in January, April, July and October; Y Combinator in March, June, September and December; Forbes in April | Their own dates are not fixed. Change them in `web/collector/register.ts` |
 | B44 | 2027-01-01 | Written permission opens one site for the pages the owner picks, never for the firms on the never-automate list | The rule on those firms has no exception |
 | B45 | 2027-01-01 | A quiet month on the timeline is named by its newest rated signal, or its newest listed one | A month called "Update" says nothing |
+| B46 | 2027-01-01 | Figures from a publisher that allows exact quotes only stay off the website until the owner supplies the exact sentence. Records already online were hidden with the reason, not deleted | The publisher's terms |
+| B47 | 2027-01-01 | Every change to the online database is tried on a Neon copy first, and an untouched copy is kept | The first tries found a missing source and a dropped connection, and no real record was touched |
