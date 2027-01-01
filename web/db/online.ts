@@ -8,7 +8,8 @@ import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { connect } from "./connect.ts";
 import { migrate, type Db } from "./migrate.ts";
-import { loadTrial } from "./trial.ts";
+import { syncRegister } from "../collector/register.ts";
+import { addRadar, loadTrial, type TrialRadar, type TrialSet } from "./trial.ts";
 
 /** Splits Neon's address into the one for setting up and the one the website will use. */
 export function addresses(given: string, password: string): { setup: string; website: string } {
@@ -47,6 +48,20 @@ export async function prepare(db: Db, password: string, load: (db: Db) => Promis
   await db.exec(`${login.length ? "alter" : "create"} role website login noinherit password '${password}'; grant reader, desk to website`);
 }
 
+/** Adds On My Radar to a database that is already online. Nothing is deleted, and the website keeps its password. */
+export async function update(db: Db, set: TrialSet & { radar: TrialRadar }, again: string[], reason: string): Promise<{ applied: string[]; rejected: number }> {
+  const applied = await migrate(db);
+  await db.exec("grant owner to current_user");
+  try {
+    const { rejected } = await addRadar(db, set, again, reason);
+    await syncRegister(db);
+    return { applied, rejected };
+  } finally {
+    await db.exec("revoke owner from current_user");
+    await db.exec("grant reader, desk to website");
+  }
+}
+
 async function askHidden(question: string): Promise<string> {
   if (!process.stdin.isTTY) throw new Error("Run this yourself in a Terminal window, so the address stays with you.");
   process.stdout.write(question);
@@ -61,10 +76,29 @@ async function askHidden(question: string): Promise<string> {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+/** The records cleared for the website, from private/online. */
+const cleared = (name: string) => JSON.parse(readFileSync(new URL(`../../private/online/${name}.json`, import.meta.url), "utf8"));
+
+if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === "update") {
+  // npm run db:online -- update: the database must already hold the first version
+  try {
+    if (!process.env.DATABASE_URL) throw new Error("No database address is set");
+    const { db, close } = await connect(addresses(process.env.DATABASE_URL, "unused").setup);
+    try {
+      const [trial, radar, ratings, ideas, skills, pages] = ["trial", "radar", "ratings", "ideas", "skills", "themes"].map(cleared);
+      const { applied, rejected } = await update(db, { trial, radar, ratings, ideas, skills, pages }, ["support"], "This publisher allows exact quotes only");
+      console.log(`Done. ${applied.length} database steps applied, and ${rejected} older records hidden`);
+    } finally {
+      await close();
+    }
+  } catch (error) {
+    console.error(`Stopped: ${(error as Error).message}`);
+    process.exitCode = 1;
+  }
+} else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const password = randomBytes(32).toString("base64url");
-    const trial = JSON.parse(readFileSync(new URL("../../private/trial.json", import.meta.url), "utf8"));
+    const trial = JSON.parse(readFileSync(new URL("../../private/online/trial.json", import.meta.url), "utf8"));
     const { setup, website } = addresses(process.env.DATABASE_URL || (await askHidden("Paste the Neon address and press Return (it stays invisible): ")), password);
 
     console.log("1 of 3: building the tables and adding the trial records");

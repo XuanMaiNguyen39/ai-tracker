@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { connect } from "../db/connect.ts";
-import { addresses, prepare } from "../db/online.ts";
+import { addresses, prepare, update } from "../db/online.ts";
 import { loadSample } from "../db/sample.ts";
+import { loadTrial, type Trial } from "../db/trial.ts";
 
 const PASSWORD = "p".repeat(43);
 /** A made-up address, put together here so the secrets scan does not take it for a real one. */
@@ -39,5 +40,38 @@ test("setup works from an ordinary login like Neon's, can be repeated, and leave
   for (const sql of ["select from tracker.item", "select from tracker.reading_note", "update pilot.items set title = 'x'", "set role owner", "set role pipeline", "set role migrator"]) {
     await assert.rejects(db.query(sql), /permission denied|cannot update/, sql);
   }
+  await close();
+});
+
+test("an online database gains the radar, hides what is no longer cleared, and loses nothing", async () => {
+  const { db, close } = await connect();
+  await db.exec("create role boss login createrole; grant create on schema public to boss; do $$ begin execute format('grant create on database %I to boss', current_database()); end $$; set session authorization boss");
+  const item = (key: string) => ({
+    key, name: `Example ${key}`, title: `Example development ${key}`, on: "2026-12-02", org: "Contoso", topic: "customer_crm", news: "Something new.", do: "Try it.", for: "consultant", links: [["example-firm", "https://example.com/a"]],
+    evidence: [{ key: "gain", source: "example-firm", url: "https://example.com/a", published: "2026-12-02", figure: "12", unit: "percent", finding: "faster", kind: "study", direction: "supports" }], texts: { finding: `{{${key}.gain}} faster` },
+  });
+  const trial: Trial = {
+    month: "2026-12-01", checked: "2026-12-30", items: [item("kept"), item("gone"), item("changed"), item("second")], reports: [], topics: [], ideas: [], skills: [], learning: [], notRead: [],
+    sources: [{ id: "example-firm", name: "Example Firm", publisher: "Example Firm", publisher_view: "researcher", url: "https://example.com", lane: "ask_first", route: "single_page" }],
+    advice: [{ reader: "consultant", on: ["gone", "kept"], body: "Rests on a hidden record." }, { reader: "engineer", on: ["kept", "second"], body: "Rests on a kept record." }],
+  };
+  await prepare(db, PASSWORD, (d) => loadTrial(d, trial));
+  const theme = {
+    area: "business" as const, place: 1, name: "An example theme", short: "Example", meaning: "What it means.", joined: "An example.", question: "Is it real?",
+    claim: { wording: "By the end of 2027, more than half will use it.", plain: "Most will use it.", reading: "One survey", threshold: "50%", by: "Example Firm", ends: "2027-12-31", outlook: 0.6, reasons: "A guess." },
+  };
+  const later = { ...trial.sources[0]!, id: "example-later", name: "Example Later", publisher: "Example Later" };
+  const fresh = { ...item("fresh"), links: [["example-later", "https://example.com/b"]], evidence: item("fresh").evidence.map((e) => ({ ...e, source: "example-later" })) };
+  const set = { trial: { ...trial, sources: [...trial.sources, later], items: [item("kept"), item("second"), fresh, { ...item("changed"), news: "Said differently." }] }, radar: { month: "2026-12-01", themes: [theme], milestones: [], takeaways: [] } };
+  const { rejected } = await update(db, set, ["changed"], "No longer cleared");
+  assert.equal(rejected, 2);
+  const { rows } = await db.query<{ title: string; status: string; owner_note: string | null }>("select title, status::text, owner_note from tracker.item order by id");
+  assert.deepEqual(rows.map((r) => [r.title.split(" ").at(-1), r.status]), [["kept", "listed"], ["gone", "rejected"], ["changed", "rejected"], ["second", "listed"], ["fresh", "listed"], ["changed", "listed"]]);
+  assert.equal(rows[1]!.owner_note, "No longer cleared");
+  assert.deepEqual((await db.query<{ body: string }>("select body from pilot.advice")).rows.map((r) => r.body), ["Rests on a kept record."]);
+  assert.equal((await db.query("select from pilot.themes")).rows.length, 1);
+  await assert.rejects(update(db, set, [], "Again"), /already in this database/);
+  assert.equal((await db.query("select from pilot.themes")).rows.length, 1);
+  assert.equal((await db.query<{ yes: boolean }>("select pg_has_role('boss', 'owner', 'usage') as yes")).rows[0]!.yes, false, "the owner's rights are given back");
   await close();
 });
