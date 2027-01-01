@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Motion } from "./motion.tsx";
 import { LETTERS } from "./wordmark.ts";
 
-const MENU = [["/radar", "Radar", "The big picture"], ["/signals", "Signals", "News and proof behind it"], ["/ideas", "Ideas", "What you could build"], ["/skills", "Skills", "What to learn next"], ["/desk", "Desk", "For the owner"]] as const;
+const MENU = [["/radar", "Radar", "The big picture"], ["/signals", "Signals", "News and proof behind it"], ["/ideas", "Ideas", "What you could build"], ["/skills", "Skills", "What to learn next"], ["/desk", "Desk", "To do"]] as const;
 
 /** On the Radar page the logo is the page's title. Elsewhere it is small and leads home. The desk has nothing that moves, so no button to stop it. */
 export function Header({ here, motion = true }: { here: string; motion?: boolean }) {

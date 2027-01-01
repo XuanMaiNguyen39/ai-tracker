@@ -406,6 +406,23 @@ test("The opening can be skipped, plays once a visit, and is not shown with redu
   await calm.context().close();
 });
 
+test("Nothing in the header touches anything else, from a small window to a big screen", async () => {
+  const page = await radar({ width: 1440, height: 820 });
+  for (const path of ["/radar", "/signals"]) {
+    await page.goto(new URL(path, page.url()).href, { waitUntil: "load" });
+    for (const width of [390, 901, 1024, 1070, 1147, 1241, 1280, 1312, 1352, 1440, 1470, 1512, 1728, 1920, 2560]) {
+      await page.setViewportSize({ width, height: 820 });
+      await page.waitForTimeout(100);
+      const close = await page.evaluate(() => {
+        const parts = [...document.querySelectorAll("header .pg0, header > a, .pmb, nav a")].map((e) => [e.className || e.textContent, e.getBoundingClientRect()] as const);
+        return parts.flatMap(([a, r], i) => parts.slice(i + 1).filter(([, q]) => r.left < q.right + 8 && q.left < r.right + 8 && r.top < q.bottom && q.top < r.bottom).map(([b]) => `${a} and ${b}`));
+      });
+      assert.deepEqual(close, [], `${path} at ${width}`);
+    }
+  }
+  await page.context().close();
+});
+
 test("Pause motion stops everything that loops, carries to the next page, and can be undone", async () => {
   const page = await radar();
   await page.waitForTimeout(400);

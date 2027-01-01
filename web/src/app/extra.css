@@ -61,7 +61,13 @@ html { --vh: 100svh; }
 /* The size the design shows these tags at. */
 .on-signals .tg2 strong { font-size: 15px; line-height: 1.35; }
 
-/* The menu has one more page than the design, Desk. Beside the big logo of the Radar page it needs smaller gaps to stay on one line. */
-@media (min-width: 1241px) { .on-radar .op nav { gap: 28px; } .on-radar .op nav small { white-space: nowrap; } }
-@media (min-width: 1241px) and (max-width: 1365px) { .on-radar .op nav { gap: 20px; } }
-@media (min-width: 1241px) and (max-width: 1320px) { .on-radar .op nav small { display: none; } }
+/* The menu has one more page than the design, Desk. The first entry starts further left by exactly the width Desk adds, so the motion
+   button and every other part of the header stay where the design has them. */
+@media (min-width: 1151px) { .omr nav a:first-child { margin-left: -70px; } .omr nav small { white-space: nowrap; } }
+@media (min-width: 1070px) and (max-width: 1150px) { .omr nav { gap: 20px; } .omr nav a:first-child { margin-left: -18px; } .omr nav small { white-space: nowrap; } }
+/* At these widths the design's own button would touch the big logo of the Radar page, so it keeps a small gap. */
+@media (min-width: 1241px) and (max-width: 1365px) { .on-radar .op .pmb { margin-left: 50px; } }
+@media (min-width: 1280px) and (max-width: 1335px) { .on-radar .op nav { gap: 20px; } }
+@media (min-width: 1241px) and (max-width: 1279px) { .on-radar .op nav small { display: none; } }
+@media (min-width: 901px) and (max-width: 1069px) { .on-radar .op nav { gap: 20px; } .on-radar .op .pmb { margin-left: 50px; margin-right: 0; } }
+@media (min-width: 901px) and (max-width: 1030px) { .on-radar .op .pmb span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
