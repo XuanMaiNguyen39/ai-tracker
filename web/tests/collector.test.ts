@@ -217,7 +217,9 @@ test("job adverts count while the file is one month behind, and not when it is o
 test("the cleared sources keep no lasting copy, and headline-only sources keep no text at all", async () => {
   const { calls, net } = fakeInternet();
   const { lines } = await asPipeline(() => collect(db, "one_click", MONTH, setup(net)));
-  assert.deepEqual(Object.fromEntries(lines.map((l) => [l.source, [l.result, l.added]])), { "anthropic-notes": ["read", 1], google: ["read", 1], "hacker-news": ["read", 1], microsoft: ["read", 1], nvidia: ["read", 1], techcrunch: ["read", 1], vercel: ["read", 1] });
+  const NEW = ["accenture", "hugging-face", "samsung"]; // cleared on 1 January 2027, two days after this test's date
+  assert.ok(lines.filter((l) => NEW.includes(l.source)).every((l) => l.result === "refused"), "nothing is read before the day it was cleared");
+  assert.deepEqual(Object.fromEntries(lines.filter((l) => !NEW.includes(l.source)).map((l) => [l.source, [l.result, l.added]])), { "anthropic-notes": ["read", 1], google: ["read", 1], "hacker-news": ["read", 1], microsoft: ["read", 1], nvidia: ["read", 1], techcrunch: ["read", 1], vercel: ["read", 1] });
   const allowed = new Set([...Object.values(ADDRESSES).flat()]);
   assert.ok(calls.every((c) => allowed.has(c.url) || c.url.startsWith("https://hacker-news.firebaseio.com/v0/item/")), "no link inside a feed was opened");
   await asPipeline(async () => {
@@ -238,12 +240,12 @@ test("one broken source is marked and the rest carry on; most broken means a fai
   assert.equal(by["sec-edgar"]!.result, "refused");
   assert.equal(by.arxiv!.result, "read");
   const all = await asPipeline(() => collect(db, "one_click", "2026-11-01", setup((async () => new Response("", { status: 500 })) as unknown as typeof fetch)));
-  assert.ok(all.lines.every((l) => l.result === "missed"));
+  assert.ok(all.lines.every((l) => l.result !== "read"));
   await asPipeline(async () => {
     const { rows } = await db.query("select id, state from tracker.run where covers_month = '2026-11-01' order by id");
     assert.deepEqual(rows, [{ id: "2026-11:one_click", state: "failed" }, { id: "2026-11:open", state: "waiting" }]);
     const { rows: log } = await db.query("select count(*)::int as n from tracker.collection where result <> 'read' and reason is not null");
-    assert.equal(log[0]!.n, 9);
+    assert.equal(log[0]!.n, 15);
   });
 });
 
@@ -286,10 +288,10 @@ test("borrowed texts are removed after 7 days and lasting copies after a year", 
   rmSync(place, { recursive: true });
 });
 
-test("the register holds the 50 agreed sources, and January's reading list has 12", async () => {
+test("the register holds the 56 agreed sources, and January's reading list has 12", async () => {
   const how = (s: Record<string, unknown>) => (s.needs_first ? "off" : s.lane);
   const count = (what: string) => REGISTER.filter((s) => how(s) === what).length;
-  assert.deepEqual([REGISTER.length, count("open"), count("ask_first"), count("person_only"), count("off")], [50, 19, 10, 15, 6]);
+  assert.deepEqual([REGISTER.length, count("open"), count("ask_first"), count("person_only"), count("off")], [56, 19, 16, 15, 6]);
   for (const s of REGISTER) assert.ok(s.covers && s.terms_say && s.terms_checked && String(s.terms_url).startsWith("https://"), s.id);
   for (const s of REGISTER.filter((s) => s.needs_first)) assert.equal(s.switched_on, false, `${s.id} is off`);
   const { db, close } = await connect();

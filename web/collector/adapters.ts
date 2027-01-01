@@ -1,6 +1,8 @@
 // One small reader for each kind of source. Each returns documents in the same shape.
 import { ADDRESSES } from "./register.ts";
+import { COMPANIES } from "./companies.ts";
 import type { Source } from "./policy.ts";
+import { Refused } from "./request.ts";
 import { aiParagraphs, csvRows, feedEntries, isAboutAi, plain, robotsAllow, toDay } from "./text.ts";
 
 export type Found = { title: string; url: string; published: string | null; text: string };
@@ -11,6 +13,8 @@ export type Job = {
   to: string;
   /** Asks the gate, then fetches. */
   get: (address: string) => Promise<string>;
+  /** Says what was missed, when most of the source was still read. */
+  note?: (words: string) => void;
 };
 
 const within = (day: string | null, { from, to }: Job) => day !== null && day >= from && day <= to;
@@ -43,24 +47,81 @@ async function arxiv(job: Job): Promise<Found[]> {
   return entries.filter((entry) => within(entry.published, job)).map((entry) => ({ ...entry, url: entry.url.replace(/^http:/, "https:") }));
 }
 
-export const FILERS: Record<string, string> = { Microsoft: "0000789019", Amazon: "0001018724", NVIDIA: "0001045810", Salesforce: "0001108524", Alphabet: "0001652044" };
+export const FILERS: Record<string, string> = Object.fromEntries(COMPANIES.flatMap((c) => (c.sec ? [[c.name, c.sec]] : [])));
 
-/** SEC: yearly, quarterly and event filings of five companies, cut down to the paragraphs about AI. */
+// Companies outside the US send other forms: 20-F and 40-F for the year, and 6-K for news.
+const YEARLY = ["10-K", "10-Q", "20-F", "40-F"], NEWS = ["8-K", "6-K"];
+/** Warnings that every company repeats say nothing new. */
+const WARNING = /forward-looking|safe harbor|could cause actual results|risks and uncertainties/i;
+const aboutAi = (html: string) => aiParagraphs(plain(html).split("\n").filter((p) => !WARNING.test(p)).join("\n"));
+const headline = (html: string) => plain(html).split("\n").map((l) => l.trim()).find((l) => l.length >= 25 && l.length <= 200 && !/exhibit|^ex-\d|for immediate|contact|investor relations|media relations|@|https?:|press release|^\W*\d/i.test(l) && /[a-z]/.test(l));
+
+/** A news filing is often a cover sheet, with the announcement attached as exhibit 99. The full file holds both. */
+function newsParts(file: string): { cover: string; exhibits: string[] } {
+  // A picture or PDF travels inside the file as scrambled letters, which nobody can read.
+  const parts = [...file.matchAll(/<DOCUMENT>\s*<TYPE>([^\s<]+)[\s\S]*?<TEXT>([\s\S]*?)<\/TEXT>/gi)].map(([, type = "", text = ""]) => ({ type: type.toUpperCase(), text })).filter((p) => !/^\s*(?:<PDF>\s*)?begin \d{3} /i.test(p.text));
+  return { cover: parts.find((p) => NEWS.includes(p.type.replace("/A", "")))?.text ?? "", exhibits: parts.filter((p) => p.type.startsWith("EX-99")).map((p) => p.text) };
+}
+
+/** SEC: yearly, quarterly and news filings of the companies on the list, cut down to the paragraphs about AI. */
 async function sec(job: Job): Promise<Found[]> {
-  const found: Found[] = [];
+  const found: Found[] = [], missed = new Set<string>();
   for (const [company, number] of Object.entries(FILERS)) {
-    const { filings } = JSON.parse(await job.get(`https://data.sec.gov/submissions/CIK${number}.json`));
-    const list = filings.recent as Record<"form" | "filingDate" | "accessionNumber" | "primaryDocument", string[]>;
-    for (const [i, form] of list.form.entries()) {
-      const day = list.filingDate[i] ?? null;
-      if (!["10-K", "10-Q", "8-K"].includes(form) || !within(day, job) || !list.primaryDocument[i]) continue;
-      const url = `https://www.sec.gov/Archives/edgar/data/${Number(number)}/${list.accessionNumber[i]!.replaceAll("-", "")}/${list.primaryDocument[i]}`;
-      const text = aiParagraphs(plain(await job.get(url)));
-      if (text) found.push({ title: `${company}, form ${form} filed ${day}`, url, published: day, text });
+    try {
+      const { filings } = JSON.parse(await job.get(`https://data.sec.gov/submissions/CIK${number}.json`));
+      const list = filings.recent as Record<"form" | "filingDate" | "accessionNumber" | "primaryDocument", string[]>;
+      for (const [i, form] of list.form.entries()) {
+        const day = list.filingDate[i] ?? null;
+        if (![...YEARLY, ...NEWS].includes(form) || !within(day, job) || !list.primaryDocument[i]) continue;
+        const at = `https://www.sec.gov/Archives/edgar/data/${Number(number)}/${list.accessionNumber[i]!.replaceAll("-", "")}`;
+        const url = `${at}/${list.primaryDocument[i]}`;
+        try {
+          let title = `${company}, form ${form} filed ${day}`, text = "";
+          if (NEWS.includes(form)) {
+            const { cover, exhibits } = newsParts(await job.get(`${at}/${list.accessionNumber[i]}.txt`));
+            text = clip([cover, ...exhibits].map(aboutAi).filter(Boolean).join("\n"));
+            const says = exhibits.map(headline).find(Boolean);
+            if (says) title += `: ${says}`;
+          } else text = aboutAi(await job.get(url));
+          if (text) found.push({ title, url, published: day, text });
+        } catch (error) {
+          if (error instanceof Refused) throw error;
+          missed.add(company);
+        }
+      }
+    } catch (error) {
+      if (error instanceof Refused) throw error;
+      missed.add(company);
     }
   }
+  if (missed.size * 2 > Object.keys(FILERS).length) throw new Error("More than half the companies could not be read");
+  if (missed.size) job.note?.(`Not fully read: ${[...missed].join(", ")}`);
   return found;
 }
+
+/** Headlines first, then the page of each one about AI. The site's rules for programs are read every time and followed. */
+async function newsroom(job: Job, list: (get: Job["get"]) => Promise<{ title: string; url: string; published: string | null }[]>): Promise<Found[]> {
+  const rules = await job.get(addresses(job)[0]!);
+  const allowed = (address: string) => robotsAllow(rules, new URL(address).pathname);
+  const found: Found[] = [];
+  let missed = 0;
+  for (const entry of (await list(async (address) => { if (!allowed(address)) throw new Error("Its robots.txt no longer allows this list to be read"); return job.get(address); })).filter((e) => within(e.published, job) && isAboutAi(e.title) && allowed(e.url)).slice(0, 40)) {
+    try {
+      const page = await onePage(job.get, entry.url);
+      found.push({ ...page, title: page.title === entry.url ? entry.title : page.title, published: page.published && within(page.published, job) ? page.published : entry.published });
+    } catch (error) {
+      if (error instanceof Refused) throw error;
+      missed++;
+    }
+  }
+  if (missed) job.note?.(`${missed} pages could not be read`);
+  return found;
+}
+const huggingFace = (job: Job) => newsroom(job, async (get) => feedEntries(await get(addresses(job)[1]!)).filter((e) => e.url.startsWith("https://huggingface.co/blog/")));
+/** Accenture's list page is drawn by a script, so its site map is used: every release, with the day it last changed. The address spells out the headline. */
+const accenture = (job: Job) => newsroom(job, async (get) => [...(await get(addresses(job)[1]!)).matchAll(/<loc>(https:\/\/newsroom\.accenture\.com\/(?:news|blogs)\/(20\d\d)\/([\w-]+))<\/loc>\s*<lastmod>([\d-]{10})/g)]
+  .filter(([, , year]) => year === job.from.slice(0, 4))
+  .map(([, url = "", , slug = "", day = ""]) => ({ url, published: day, title: slug.replace(/-/g, " ").replace(/\b(ai|genai|llm)\b/g, (w) => w.toUpperCase()) })));
 
 const column = (row: Record<string, string>, ...names: string[]) => {
   const name = Object.keys(row).find((key) => names.includes(key.toLowerCase()));
@@ -133,5 +194,5 @@ export async function onePage(get: Job["get"], address: string): Promise<Found> 
 }
 
 export const ADAPTERS: Record<string, (job: Job) => Promise<Found[]>> = {
-  feed, headlines, "feed-after-robots": feedAfterRobots, arxiv, sec, epoch, "hiring-lab": hiringLab, "hacker-news": hackerNews, pages,
+  feed, headlines, "feed-after-robots": feedAfterRobots, arxiv, sec, epoch, "hiring-lab": hiringLab, "hacker-news": hackerNews, pages, "hugging-face": huggingFace, accenture,
 };

@@ -6,13 +6,15 @@ import * as jobs from "../agents/jobs.ts";
 import type { Evidence, Job, Tracked } from "../agents/jobs.ts";
 import { Purse, run as runJob, settings, type Outcome, type Platform, type Run } from "../agents/session.ts";
 import { same, type Material, type Sent } from "../agents/submissions.ts";
+import { isCompanySource, PLACES, rank } from "../collector/candidates.ts";
 import { inTurn, places, type Turns } from "../collector/collect.ts";
 import { add } from "../db/fill.ts";
 import type { Db } from "../db/migrate.ts";
 import { TOPICS } from "../src/lib/records.ts";
 import { allowedResult, QUESTIONS, score, settle, type Levels, type Question, type Scored, type ScoringVersion } from "../src/lib/scoring.ts";
 
-export const KEEP = 45, HELD = 10, BATCH = 25, MOST_SCORED = 30;
+/** The most documents read in full each month: the first 45 as before, and the company search's own places. */
+export const KEEP = 45 + PLACES, HELD = 10, BATCH = 25, MOST_SCORED = 30;
 const AT_ONCE = 4;
 /** The share of the money kept back at each step for the steps after it. Checking and writing must never go without. */
 const LEAVE = { sort: 0.6, extract: 0.45, match: 0.35, score: 0.2, write: 0 };
@@ -24,7 +26,7 @@ export type Setup = { platform: Platform; today: string; /** Where texts are kep
 export type Summary = { runs: string[]; read: number; unread: number; headlines: number; found: number; onDesk: number; scored: number; live: string[]; held: string[]; findings: number; advice: number; ideas: number; skills: number; topics: number; cents: number; limitCents: number; ranShort: boolean; /** Stopped before scoring, on purpose. */ paused: boolean };
 
 type Row = Record<string, any>;
-type DocRow = { id: number; run_id: string; source_id: string; source: string; title: string; url: string; published: string | null; fingerprint: string; start_up: boolean; is_new: boolean };
+type DocRow = { id: number; run_id: string; source_id: string; source: string; title: string; url: string; published: string | null; fingerprint: string; start_up: boolean; is_new: boolean; carried: boolean };
 type Part = { at: string; text: string };
 
 /** The money is not there for one more task. The work is left for another day, and not marked as done. */
@@ -41,7 +43,7 @@ export function textOf(folder: string, doc: { source_id: string; run_id: string;
 /** Documents waiting for this month: from its collections, or carried over by the owner. What the limit left unread stays behind unless the owner adds it on the desk. */
 export async function waiting(db: Db, runs: string[], month: string): Promise<DocRow[]> {
   const { rows } = await db.query<DocRow>(
-    `select d.id::int, d.run_id, d.source_id, s.publisher as source, d.title, d.url, d.published::text, d.fingerprint, s.start_up_source as start_up, coalesce(s.new_until >= tracker.today(), false) as is_new
+    `select d.id::int, d.run_id, d.source_id, s.publisher as source, d.title, d.url, d.published::text, d.fingerprint, s.start_up_source as start_up, coalesce(s.new_until >= tracker.today(), false) as is_new, d.carried_to is not null as carried
      from tracker.document d join tracker.source s on s.id = d.source_id
      where d.read_state = 'unread' and (d.run_id = any($1) or d.carried_to = $2) order by d.id`, [runs, month]);
   return rows;
@@ -176,7 +178,7 @@ class Research {
   async #sort(ids: number[]) {
     await this.#step("Sorting titles");
     const { rows } = await this.db.query<DocRow>(
-      `select d.id::int, d.run_id, d.source_id, s.publisher as source, d.title, d.url, d.published::text, d.fingerprint, s.start_up_source as start_up, coalesce(s.new_until >= tracker.today(), false) as is_new
+      `select d.id::int, d.run_id, d.source_id, s.publisher as source, d.title, d.url, d.published::text, d.fingerprint, s.start_up_source as start_up, coalesce(s.new_until >= tracker.today(), false) as is_new, d.carried_to is not null as carried
        from tracker.document d join tracker.source s on s.id = d.source_id where d.id = any($1) order by d.id`, [ids]);
     const saved = await this.#once("texts", async () => {
       const seen = new Set<string>(), titles: number[] = [], copies: number[] = [];
@@ -188,7 +190,15 @@ class Research {
         else if (seen.has(title)) copies.push(doc.id);
         else { seen.add(title); titles.push(doc.id); }
       }
-      return { titles, copies, headlines };
+      // The company search is ranked by code first. What earns no place stays unread, and the owner can add it on the desk.
+      const all = rows.map((d) => ({ ...d, source: d.source_id, text: textOf(this.setup.folder, d) ?? "" }));
+      const searched = all.filter((d) => titles.includes(d.id) && isCompanySource(d.source) && !d.carried);
+      const { rows: short } = await this.db.query<{ name: string }>(
+        `select t.short_name as name from tracker.theme t left join tracker.item_theme i on i.theme_id = t.id group by t.id, t.short_name having count(i.item_id) < 2`);
+      const { chosen } = rank(searched, all.filter((d) => !isCompanySource(d.source)), short.map((t) => t.name));
+      const companies = chosen.slice(0, PLACES).map((c) => c.id);
+      const left = new Set(searched.map((d) => d.id).filter((id) => !companies.includes(id)));
+      return { titles: titles.filter((id) => !left.has(id)), copies, headlines, companies };
     }, (db, { copies }) => this.#mark(db, copies, "dropped"));
     const docs = saved!.titles.map((id) => rows.find((d) => d.id === id)!);
 
@@ -208,8 +218,11 @@ class Research {
 
     const kept = sorted.filter((r) => r.keep).sort((a, b) => b.relevance - a.relevance || b.id - a.id);
     const by = new Map(docs.map((d) => [d.id, d]));
-    const first = new Set([...kept.filter((r) => r.start_up || by.get(r.id)!.start_up).slice(0, HELD), ...kept.filter((r) => by.get(r.id)!.is_new).slice(0, HELD)]);
-    for (const r of kept) if (first.size < KEEP) first.add(r);
+    const searched = new Set(saved!.companies);
+    const rest = kept.filter((r) => !searched.has(r.id));
+    const first = new Set([...rest.filter((r) => r.start_up || by.get(r.id)!.start_up).slice(0, HELD), ...rest.filter((r) => by.get(r.id)!.is_new).slice(0, HELD)]);
+    for (const r of rest) if (first.size < KEEP - PLACES) first.add(r);
+    for (const r of kept) if (searched.has(r.id)) first.add(r);
     const chosen = kept.filter((r) => first.has(r)).map((r) => by.get(r.id)!);
     return { chosen, headlines: saved!.headlines, topics: new Map(sorted.map((r) => [r.id, r.topic])) };
   }

@@ -17,7 +17,7 @@ Give every numbered sentence a verdict.
 Answer four questions about a report. Each must rest on what the text shows.
 1. `own_evidence`: did the publisher measure it itself, through usage records, a survey it ran, an experiment or audited results? Collections of other people's statistics fail.
 2. `stated_method`: does it say what was counted, and over what period?
-3. `right_to_know`: is the publisher named, and does its position explain why it holds this data?
+3. `right_to_know`: is the publisher named, and does its position explain why it holds this data? A publisher that ran the survey or experiment itself passes.
 4. `recent_and_open`: is it dated, from the last 12 months, and readable without paying?
 
 Also give the `sample`, or `not stated`, and in `publisher_interest` what the publisher sells that the finding helps. If the text does not show something, that question fails.

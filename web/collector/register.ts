@@ -19,6 +19,9 @@ export const ADDRESSES: Record<string, string[]> = {
   "anthropic-notes": ["https://platform.claude.com/docs/en/release-notes/feed.xml"],
   techcrunch: ["https://techcrunch.com/category/artificial-intelligence/feed/"],
   "hacker-news": ["https://hacker-news.firebaseio.com/v0/beststories.json"],
+  samsung: ["https://news.samsung.com/robots.txt", "https://news.samsung.com/global/feed"],
+  "hugging-face": ["https://huggingface.co/robots.txt", "https://huggingface.co/blog/feed.xml"],
+  accenture: ["https://newsroom.accenture.com/robots.txt", "https://newsroom.accenture.com/sitemap.xml"],
   vercel: ["https://vercel.com/blog/the-state-of-production-ai-in-2026"],
 };
 
@@ -71,6 +74,13 @@ const RULES: Row[] = [
   cleared("bcg", "BCG publications", "BCG", "consultant", "https://www.bcg.com", "Its terms allow one copy for personal, non-commercial use. Pages the owner picks, one at a time", { route: "single_page", allowed_hosts: ["www.bcg.com"], terms_url: "https://www.bcg.com/about/terms-of-use" }),
   cleared("deloitte", "Deloitte press room", "Deloitte", "consultant", "https://www.deloitte.com", "Its terms allow informational, non-commercial use with credit. Pages the owner picks, one at a time", { route: "single_page", allowed_hosts: ["www.deloitte.com"], credit_line: "Deloitte", terms_url: "https://www.deloitte.com/global/en/legal/legal.html" }),
   cleared("ey", "EY headlines", "EY", "consultant", "https://www.ey.com", "Its feeds are offered for private, non-commercial use. Headlines and links only", { route: "feed", feed_only: true, switched_on: false, allowed_hosts: ["www.ey.com"], terms_url: "https://www.ey.com/en_us/legal-and-privacy/legal-statement" }),
+  // Cleared by the owner on 1 January 2027, with the wider company search
+  cleared("accenture", "Accenture newsroom", "Accenture", "consultant", "https://newsroom.accenture.com", "Its terms allow one copy for personal, non-commercial use", { cleared_on: "2027-01-01", route: "single_page", adapter: "accenture", allowed_hosts: ["newsroom.accenture.com"] }),
+  cleared("samsung", "Samsung newsroom", "Samsung", "vendor", "https://news.samsung.com/global", "Its terms allow copies for personal, informational and non-commercial use, and the site offers a feed", { cleared_on: "2027-01-01", route: "feed", adapter: "feed-after-robots", feed_only: true, allowed_hosts: ["news.samsung.com"] }),
+  cleared("hugging-face", "Hugging Face blog", "Hugging Face", "vendor", "https://huggingface.co/blog", "Its terms set no limit on personal or automated reading that we could find", { cleared_on: "2027-01-01", route: "single_page", adapter: "hugging-face", allowed_hosts: ["huggingface.co"] }),
+  cleared("capgemini", "Capgemini", "Capgemini", "consultant", "https://www.capgemini.com", "Its terms allow copies for personal and non-commercial use. Pages the owner picks, one at a time", { cleared_on: "2027-01-01", route: "single_page", allowed_hosts: ["www.capgemini.com"] }),
+  cleared("kearney", "Kearney", "Kearney", "consultant", "https://www.kearney.com", "Its terms allow one copy for personal use. Pages the owner picks, one at a time", { cleared_on: "2027-01-01", route: "single_page", allowed_hosts: ["www.kearney.com"] }),
+  cleared("oliver-wyman", "Oliver Wyman", "Oliver Wyman", "consultant", "https://www.oliverwyman.com", "Its terms allow copies on one computer for internal use. Pages the owner picks, one at a time", { cleared_on: "2027-01-01", route: "single_page", allowed_hosts: ["www.oliverwyman.com"] }),
 
   // Read by the owner, never by software
   personOnly("mckinsey", "McKinsey insights", "McKinsey", "consultant", "https://www.mckinsey.com", 1),

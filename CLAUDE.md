@@ -20,7 +20,7 @@ The owner is not a full-time engineer. Explain tools in plain words.
 
 ## Rules
 - Ask before anything that spends money, deletes, or pushes to GitHub. Ask before the first agent is created and before the 2026 baseline run.
-- Limits: $50 in a normal month, plus $60 once for the 2026 baseline.
+- Limits: about $59 in a normal month (the owner's choice, 1 January 2027), of which agents may spend at most $34, plus $60 once for the 2026 baseline.
 - Read a source automatically only in the lane the architecture gives it. Never automate McKinsey, Bain, PwC, KPMG, Gartner or the other vendors the owner reads, and never give an agent their report text.
 - Don't use an agent for real work until it passes the release gates (`npm run agents:test` in `web/`). Run them again after any change to a prompt, model, tool or level wording.
 - Keep each agent to the tools in `ROLES` in `research.py`. Agents that read the web must never hold credentials.

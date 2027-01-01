@@ -105,7 +105,7 @@ function Start({ data: { month, reading, runs } }: { data: Desk }) {
         </div>
         <ul className="nbs">
           <li><b>{reading.length}</b><span>{reading.length === 1 ? "source" : "sources"} for you to read, because their terms do not clearly allow machines. {every}</span></li>
-          <li><b>$50</b><span>is the most this month can cost. The run stops there and tells you</span></li>
+          <li><b>$59</b><span>is the most this month should cost, with $34 of it for the agents. The run stops there and tells you</span></li>
           <li><b>45</b><span>minutes is about what your part should take</span></li>
         </ul>
       </div>

@@ -257,6 +257,26 @@ test("a start can be given a smaller limit", async () => {
   assert.ok(s.ranShort && s.cents <= 50);
 });
 
+test("the company search is ranked before any agent sees it, and what earns no place stays on the desk", async () => {
+  const text = "The company says its agentic AI handled 40 percent of orders.";
+  await withRole(db, "owner", () => add(db, "source", { id: "sec-edgar", name: "Filings", publisher: "SEC", publisher_view: "government", url: "https://www.sec.gov", lane: "open", route: "api", storage_rule: "may_store_text", terms_url: "https://example.com/terms", terms_checked: "2026-12-01" }));
+  await withRole(db, "pipeline", async () => {
+    const { rows: [run] } = await db.query<{ id: string }>("select id from tracker.run where kind = 'automatic'");
+    mkdirSync(join(folder, "documents/sec-edgar"), { recursive: true });
+    for (const [i, [title, words]] of ([["Dell, form 10-Q filed 2027-01-03", text], ["Dell, form 8-K filed 2027-01-09: First plan", text], ["Dell, form 8-K filed 2027-01-20: Other news", text], ["Oracle, form 10-Q filed 2027-01-03", "It mentions AI once."]] as const).entries()) {
+      writeFileSync(join(folder, "documents/sec-edgar", `c${i}.txt`), `${words} ${i}`);
+      await add(db, "document", { source_id: "sec-edgar", run_id: run!.id, title, url: `https://www.sec.gov/${i}`, published: "2027-01-03", fingerprint: `c${i}` });
+    }
+  });
+  const platform = pretend(brain());
+  await withRole(db, "pipeline", () => research(db, MONTH, { ...setup(platform), scores: false }));
+  const { rows } = await withRole(db, "pipeline", () => db.query<{ title: string; read_state: string }>("select title, read_state::text from tracker.document where source_id = 'sec-edgar' order by id"));
+  assert.equal(rows.filter((r) => r.title.startsWith("Dell") && r.read_state === "read").length, 2, "at most two for one company");
+  assert.equal(rows.find((r) => r.title.startsWith("Oracle"))!.read_state, "unread", "no approved phrase, no place, and nothing lost");
+  const shown = platform.started.filter((x) => x.job.agent === "sorter").map((x) => x.job.message).join();
+  assert.ok(!shown.includes("Oracle"));
+});
+
 test("sentences are split without breaking figures", () => {
   assert.deepEqual(sentences("Cost fell by 14.5 percent. It was measured! {{evidence:E-0001.figure}} more came. Fine"), ["Cost fell by 14.5 percent.", "It was measured!", "{{evidence:E-0001.figure}} more came.", "Fine"]);
 });

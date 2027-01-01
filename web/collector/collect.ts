@@ -20,7 +20,7 @@ export type Kind = "automatic" | "one_click";
 export type Setup = Pick<Options, "net" | "wait"> & { today: string; contact?: string; /** Where texts are kept, outside Git. */ folder: string; say?: (line: string) => void };
 
 const LANE = { automatic: "open", one_click: "ask_first" } as const;
-const CAP_CENTS = { automatic: 1600, one_click: 400 };
+const CAP_CENTS = { automatic: 2500, one_click: 400 };
 const PAUSE: Record<string, number> = { arxiv: 3_100, "sec-edgar": 200, "hacker-news": 100 };
 const KEEP_DAYS = 365;
 
@@ -63,7 +63,7 @@ async function save(db: Db, run: string, source: Source, found: Found[], { folde
     const { rows } = await db.query(
       `insert into tracker.document (source_id, run_id, title, url, published, fingerprint, stored_copy, expires_at)
        select $1, $2, $3, $4, $5::date, $6, $7::text, case when $7::text is null then null else now() + interval '${KEEP_DAYS} days' end
-       where $8 or not exists (select from tracker.document where source_id = $1 and url = $4) -- a headline whose points changed is not new
+       where ($8 and $1 <> 'sec-edgar') or not exists (select from tracker.document where source_id = $1 and url = $4) -- a headline whose points changed is not new, and a filing never changes
        on conflict (source_id, fingerprint) do nothing returning id`,
       [source.id, run, doc.title.slice(0, 500), doc.url, doc.published && doc.published <= today ? doc.published : null, fingerprint, lasting ? place : null, doc.text !== ""],
     );
@@ -133,8 +133,9 @@ export async function collect(connection: Db, kind: Kind, month: string, setup: 
     try {
       const adapter = ADAPTERS[source.adapter!];
       if (!adapter) throw new Error(`There is no reader called ${source.adapter}`);
-      const found = await adapter({ source, from: month, to: lastDay(month), get });
-      return line("read", null, found.length, await save(db, run, source, found, setup));
+      let note: string | null = null;
+      const found = await adapter({ source, from: month, to: lastDay(month), get, note: (words) => { note = words.slice(0, 300); } });
+      return line("read", note, found.length, await save(db, run, source, found, setup));
     } catch (error) {
       return line(error instanceof Refused ? "refused" : "missed", (error as Error).message.slice(0, 300));
     }
@@ -180,7 +181,8 @@ export async function withRole<T>(db: Db, role: "owner" | "pipeline", job: () =>
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const words = process.argv.slice(2).filter((word) => word !== "--local");
+  const isMonth = (word: string) => /^20\d\d-(0[1-9]|1[0-2])$/.test(word);
+  const words = process.argv.slice(2).filter((word) => word !== "--local" && !isMonth(word));
   const local = process.argv.includes("--local");
   const folder = new URL("../../private/", import.meta.url).href;
   try {
@@ -204,6 +206,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       // A month past its closing time is closed before the next one begins.
       await withRole(db, "owner", () => db.query("select desk.close_what_is_due()"));
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Auckland" }).format(new Date());
+      const last = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7);
+      const month = process.argv.slice(2).find(isMonth) ?? today.slice(0, 7);
+      if (![today.slice(0, 7), last].includes(month)) throw new Error(`Only this month or ${last} can be collected`);
+      if ((await db.query("select from tracker.run where covers_month = $1 and kind in ('automatic', 'one_click') and state = 'finished'", [`${month}-01`])).rows.length) throw new Error(`${month} is finished, so nothing can be added to it`);
       tidy(folder);
       const setup: Setup = { today, contact: contact || undefined, folder };
       if (words[0] === "plan") console.table(await plan(db, today));
@@ -214,7 +220,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         for (const kind of ["automatic", "one_click"] as const) {
           if (words[1] && !(await db.query("select from tracker.source where id = $1 and lane = $2 and adapter is not null", [words[1], LANE[kind]])).rows.length) continue;
           console.log(kind === "automatic" ? "Reading the open sources. This takes a few minutes" : "Reading the sources you cleared");
-          const { lines } = await withRole(db, "pipeline", () => collect(db, kind, `${today.slice(0, 7)}-01`, setup, words[1]));
+          const { lines } = await withRole(db, "pipeline", () => collect(db, kind, `${month}-01`, setup, words[1]));
           console.table(lines.map(({ name, result, found, added, reason }) => ({ name, result, found, new: added, reason: reason ?? "" })));
         }
         console.log("Done. Tell Claude the collection has finished.");
