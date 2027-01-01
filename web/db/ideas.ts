@@ -25,13 +25,22 @@ export async function addIdeas(db: Db, month: string, run: string, checked: stri
     const late = !idea.dropped && !idea.merged && tooSlow(effort, timing);
     return { ...idea, item: s.item, effort, timing, late, outcome: idea.merged ? ("merged" as const) : idea.dropped || late ? ("dropped" as const) : ("kept" as const), example_points: idea.example?.points ?? null, example_count: idea.example?.count ?? 0 };
   }));
-  const ranked = rankIdeas(all);
-  for (const [n, s] of signals.entries()) await add(db, "idea_signal", { issue_id: month, item_id: s.item, run_id: run, place: n + 1, question: s.question, sample }, "item_id");
+  // A month that already has ideas keeps them: new ones join at the end, and the best guesses are chosen again from all of them.
+  const before = (await db.query<{ id: number; outcome: "kept" | "dropped" | "merged"; effort: Effort | null; timing: Timing | null; example_points: number | null; example_count: number; rank: number | null }>(
+    "select id, outcome, effort, timing, example_points, example_count, rank from tracker.idea_path where issue_id = $1 order by rank, id", [month])).rows;
+  const { rows: [last] } = await db.query<{ place: number }>("select coalesce(max(place), 0)::int as place from tracker.idea_signal where issue_id = $1", [month]);
+  const best3 = rankIdeas<(typeof before)[number] | (typeof all)[number]>([...before, ...all]);
+  const ranked = all.filter((i) => best3.includes(i)).sort((a, b) => best3.indexOf(a) - best3.indexOf(b));
+  if (before.length) {
+    await db.query("update tracker.idea_path set rank = null where issue_id = $1 and rank is not null", [month]);
+    for (const [n, i] of best3.entries()) if ("id" in i) await db.query("update tracker.idea_path set rank = $2 where id = $1", [i.id, n + 1]);
+  }
+  for (const [n, s] of signals.entries()) await add(db, "idea_signal", { issue_id: month, item_id: s.item, run_id: run, place: last!.place + n + 1, question: s.question, sample }, "item_id");
   const ids = new Map<string, number>();
   for (const i of all.sort((a, b) => Number(Boolean(a.merged)) - Number(Boolean(b.merged)) || ANGLES.indexOf(a.angle) - ANGLES.indexOf(b.angle))) {
     const into = i.merged && ids.get(i.merged.into);
     if (i.merged && !into) throw new Error(`Nothing is called ${i.merged.into}`);
-    const place = ranked.indexOf(i);
+    const place = best3.indexOf(i);
     ids.set(i.name, await add(db, "idea_path", {
       issue_id: month, item_id: i.item, angle: i.angle, saw: i.saw, saw_link: i.link ?? null, name: i.name, says: i.says, outcome: i.outcome,
       reason: i.late ? "too_slow" : (i.dropped?.reason ?? null), outcome_note: i.late ? "The news would be old before it is ready." : (i.dropped?.note ?? i.merged?.note ?? null), merged_into: into ?? null,

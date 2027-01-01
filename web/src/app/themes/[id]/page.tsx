@@ -55,6 +55,7 @@ export default async function Theme({ params }: { params: Promise<{ id: string }
 
         <Part title="For and against" under="Signals that point each way">
           <div className="g2"><Facts title="For" says="Makes the prediction more likely." facts={t.for} /><Facts title="Against" says="Makes it less likely." facts={t.against} /></div>
+          {t.also.length > 0 && <div className="also"><Facts title="Also new" says="About this theme, but it points neither way, so it cannot move the chance." facts={t.also} /></div>}
           <Note>{early ? "Not every signal here counts towards the five." : [...t.for, ...t.against].some((f) => f.points) ? "The points show how far each new signal would move the chance on its own. Older facts were known when we set the first chance, so they move nothing." : "No signal has moved the chance yet. From the first monthly update, each one shows how far it moved it."}</Note>
         </Part>
 

@@ -24,7 +24,8 @@ export async function getRadar(): Promise<Radar | null> {
       })) })),
       takeaways: await rows<Takeaway>("select * from pilot.takeaways where issue_id = $1 order by reader", [issue.month]),
       moves: await rows<Move>("select * from pilot.market_moves order by side desc, rank, id"),
-      signals: await rows<RadarSignal>("select * from pilot.signals where issue_id = $1 and removed_in is null order by proof desc, published desc limit 8", [issue.month]),
+      signals: await rows<RadarSignal>(// In the first month, evidence counts as already known: it is shown, and moves nothing.
+        "select * from pilot.signals where (issue_id = $1 or issue_id is null and date_trunc('month', published) = $1::date) and removed_in is null order by proof desc, published desc, id limit 8", [issue.month]),
     };
   });
 }

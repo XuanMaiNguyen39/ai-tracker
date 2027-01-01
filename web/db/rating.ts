@@ -43,7 +43,7 @@ export async function addRating(db: Db, r: NewRating): Promise<number> {
       confidence: sum.confidence, rice: sum.rice, need_evidence: sum.need?.evidence ?? null, need_priority: sum.need?.priority ?? null, need_score: sum.needScore, level: sum.level, needs_proof: sum.needsProof, attack,
       ...(typeof r.attack === "object" ? { attack_confirmed_on: r.attack.confirmedOn, attack_evidence_id: r.attack.evidence, attack_confirmed_by: r.attack.by } : {}), ...more,
     });
-    for (const part of ["reach", "impact", "confidence", "effort"]) for (const e of r.evidence) await add(db, "rating_evidence", { rating_id: id, part, evidence_id: e, evidence_revision: 1 }, "rating_id");
+    await db.query("insert into tracker.rating_evidence (rating_id, part, evidence_id, evidence_revision) select $1, part, e, 1 from unnest(array['reach', 'impact', 'confidence', 'effort']) part, unnest($2::text[]) e", [id, r.evidence]);
     return id as number;
   };
   const pair = r.blind ? await insert(r.blind, "blind_agent", {}) : null;

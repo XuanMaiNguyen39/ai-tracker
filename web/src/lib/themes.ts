@@ -14,7 +14,7 @@ export type ThemePage = {
   /** Empty while it is too early to say, so the stored chance never leaves the server. */
   chances: Point[]; change: number | null;
   story: { why_it_matters: string; change_our_mind: string; use_level: string | null; use_words: string; use_sources: { name: string; url: string }[] | null } | null;
-  for: Fact[]; against: Fact[]; measures: Measure[]; examples: Example[]; checks: Check[];
+  for: Fact[]; against: Fact[]; /** About the theme, and not pointing either way. */ also: Fact[]; measures: Measure[]; examples: Example[]; checks: Check[];
   human: { name: string; step: string } | null; technical: { name: string; step: string } | null;
 };
 

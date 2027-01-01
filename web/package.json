@@ -17,6 +17,7 @@
     "test:site": "node --test 'tests/*.site.ts'",
     "collect": "node --env-file-if-exists=.env.local collector/collect.ts",
     "research": "node --env-file-if-exists=.env.local pipeline/run.ts",
+    "month": "node --env-file-if-exists=.env.local pipeline/month.ts",
     "agents:tools": "node agents/tools.ts",
     "agents:test": "node evals/calibrate.ts"
   },
