@@ -1,6 +1,6 @@
 // What the Radar page reads. The older pages have theirs in read.ts.
 import { read } from "./database.ts";
-import { makeStops, type Area, type Milestone, type Radar, type RadarSignal, type Takeaway, type Theme } from "./radar.ts";
+import { makeStops, type Area, type Milestone, type Move, type Radar, type RadarSignal, type Takeaway, type Theme } from "./radar.ts";
 
 export async function getRadar(): Promise<Radar | null> {
   return read(async (query) => {
@@ -23,6 +23,7 @@ export async function getRadar(): Promise<Radar | null> {
         month: o.issue_id, percent: Math.round(o.after * 100), before: Math.round(o.before * 100), low: Math.round(o.low * 100), high: Math.round(o.high * 100), independent: o.independent, enough: o.enough,
       })) })),
       takeaways: await rows<Takeaway>("select * from pilot.takeaways where issue_id = $1 order by reader", [issue.month]),
+      moves: await rows<Move>("select * from pilot.market_moves order by side desc, rank, id"),
       signals: await rows<RadarSignal>("select * from pilot.signals where issue_id = $1 and removed_in is null order by proof desc, published desc limit 8", [issue.month]),
     };
   });

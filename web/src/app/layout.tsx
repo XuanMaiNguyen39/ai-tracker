@@ -9,6 +9,7 @@ export const metadata: Metadata = { title: { default: "AI Tracker", template: "%
 const serif = localFont({
   src: [{ path: "../fonts/gelasio-latin-400-normal.woff2", weight: "400", style: "normal" }, { path: "../fonts/gelasio-latin-400-italic.woff2", weight: "400", style: "italic" }],
   variable: "--serif",
+  adjustFontFallback: false, // signs these files lack, such as arrows, then come from the same font as in the approved design
 });
 const sans = localFont({
   src: [
@@ -17,6 +18,7 @@ const sans = localFont({
     { path: "../fonts/source-sans-3-latin-600-normal.woff2", weight: "600", style: "normal" },
   ],
   variable: "--sans",
+  adjustFontFallback: false,
 });
 
 export default function Layout({ children }: { children: ReactNode }) {

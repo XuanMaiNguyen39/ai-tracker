@@ -10,10 +10,11 @@ export type Theme = {
   /** Oldest first. */
   outlooks: Outlook[];
 };
-export type Milestone = { id: number; theme_id: string; month: string; date_words: string | null; name: string; state: "happened" | "coming" | "missed"; question: string | null; what: string; rank: number };
+export type Milestone = { id: number; theme_id: string; month: string; date_words: string | null; name: string; state: "happened" | "coming" | "missed"; question: string | null; what: string; rank: number; /** The company behind it, when its mark can be shown. */ maker: string | null };
 export type Stop = { key: string; month: string; words: string | null; coming: boolean; milestones: Milestone[]; /** An outlook was worked out for this month. */ update: boolean; /** A month without a milestone is named by a signal instead. */ signal?: { name: string; what: string } };
+export type Move = { id: number; side: "services" | "crm"; company: string; what: string; why: string; publisher: string; date_words: string; url: string };
 export type Takeaway = { reader: Reader; sentence: string; action: string; figure: string; figure_meaning: string; source_line: string; theme_id: string };
-export type Radar = { areas: Area[]; themes: Theme[]; stops: Stop[]; today: number; takeaways: Takeaway[]; signals: RadarSignal[]; month: string; needed: number };
+export type Radar = { areas: Area[]; themes: Theme[]; stops: Stop[]; today: number; takeaways: Takeaway[]; moves: Move[]; signals: RadarSignal[]; month: string; needed: number };
 export type RadarSignal = { id: number; theme_id: string; direction: "supports" | "contradicts" | "neither"; finding: string; publisher: string; url: string | null; published: string };
 
 /** One stop for each month with something to show: the last twelve, then the dated events ahead. */
@@ -37,10 +38,10 @@ export const outlookAt = (theme: Theme, month: string): Outlook | undefined => t
 
 // The drawing is 800 by 400, with the radar in the middle and the names at the sides.
 export const CENTRE = { x: 400, y: 200 };
-/** Distance from the centre shows the chance and nothing else: 95% is nearest, 5% is furthest. */
-export const distance = (percent: number) => 24 + ((95 - percent) / 90) * 136;
 export const EDGE = 166;
-export const RINGS: { name: Ring; edge: number }[] = [{ name: "Likely", edge: distance(59.5) }, { name: "Uncertain", edge: distance(39.5) }, { name: "Unlikely", edge: EDGE }];
+/** Distance from the centre shows the chance and nothing else. The numbers are the approved design's. A very low chance stays inside the edge. */
+export const distance = (percent: number) => Math.min(24 + ((90 - percent) / 80) * 142, EDGE - 6);
+export const RINGS: { name: Ring; edge: number }[] = [{ name: "Likely", edge: 77 }, { name: "Uncertain", edge: 113 }, { name: "Unlikely", edge: EDGE }];
 
 /** Degrees clockwise from the top. Each area holds a third of the circle and five fixed places. */
 export const angle = (area: number, place: number) => (area - 1) * 120 + (place - 1) * 24 + 12;

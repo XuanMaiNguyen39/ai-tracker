@@ -21,17 +21,17 @@ export function NoteForm({ children, saved }: { children: ReactNode; saved: bool
     setState("Keeping your draft");
     pause.current = setTimeout(() => keep(at), 600);
   };
-  return <form ref={form} action={saveNote} onSubmit={() => { clearTimeout(pause.current); typed.current++; setState(""); }} onChange={change}>{children}<p className="quiet" role="status">{state}</p></form>;
+  return <form ref={form} action={saveNote} onSubmit={() => { clearTimeout(pause.current); typed.current++; setState(""); }} onChange={change}>{children}<p className="mu sm" role="status">{state}</p></form>;
 }
 
 /** On a phone the list of sources is one box. Without browser code the button beside it does the same. */
 export function PickSource({ now, options }: { now: string; options: { id: string; name: string; state: string }[] }) {
   const router = useRouter();
   return (
-    <form className="pick" action="/desk" method="get">
+    <form action="/desk" method="get">
       <input type="hidden" name="step" value="read" />
-      <label className="field"><strong>Source</strong><select name="source" key={now} defaultValue={now} onChange={(e) => router.push(`/desk?step=read&source=${encodeURIComponent(e.target.value)}`, { scroll: false })}>{options.map((o) => <option key={o.id} value={o.id}>{o.name}{o.state && ` (${o.state.toLowerCase()})`}</option>)}</select></label>
-      <noscript><button className="soft">Show it</button></noscript>
+      <label className="ph fd"><strong>Source</strong><select name="source" key={now} defaultValue={now} onChange={(e) => router.push(`/desk?step=read&source=${encodeURIComponent(e.target.value)}`, { scroll: false })}>{options.map((o) => <option key={o.id} value={o.id}>{o.name}{o.state && ` (${o.state.toLowerCase()})`}</option>)}</select></label>
+      <noscript><button className="ob ph">Show it</button></noscript>
     </form>
   );
 }

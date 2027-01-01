@@ -1,61 +1,120 @@
-/* What every On My Radar page shares. Everything sits under .omr, so the older pages keep their look until they are replaced. */
-.omr { --people: #e87232; --business: #7086f2; --technology: #25a873; --people-ink: #b8541c; --business-ink: #3f56a6; --technology-ink: #1e8562; --mint: #5cc09b; --guide: #5cc09b; color: #141b26; font-size: 17px; overflow-x: clip; }
-.omr .w { max-width: 1360px; padding-left: 32px; padding-right: 32px; }
-.omr :is(h1, h2, h3, h4, .sf) { letter-spacing: -.015em; }
-.omr h4 { font: 400 22px/1.2 var(--serif), Georgia, serif; margin: 0; }
-.omr a { color: inherit; }
-.omr :focus-visible { outline: 3px solid #3f56a6; outline-offset: 3px; }
-.omr :is(.op, .night, .first-view, .dark-part) :focus-visible { outline-color: #8fa2e6; }
-.omr .pill { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 15px; border: 1px solid #7c8798; border-radius: 20px; font-size: 15px; white-space: nowrap; }
-.omr .pill:hover { background: rgba(127,140,160,.2); }
-.omr .under-link { min-height: 40px; font-size: 16px; text-decoration: underline 1px; text-underline-offset: 4px; }
-.omr .foot { padding-top: 24px; padding-bottom: 40px; color: #4a5464; font-size: 15px; }
-.omr select { width: 100%; max-width: none; min-height: 48px; padding: 0 12px; border: 1px solid #7c8798; border-radius: 12px; background: #fff; color: #141b26; font: inherit; }
-
-/* Header: the logo, the menu and the button that stops everything that loops */
-.head { position: relative; z-index: 5; display: flex; align-items: center; gap: 28px; color: #f3f1e8; }
-.head h1 { flex: none; } .logo .sf, .head nav { white-space: nowrap; text-wrap: nowrap; }
-.logo { display: flex; align-items: center; gap: 9px; margin-right: auto; font-size: 27px; line-height: 1.05; white-space: nowrap; text-decoration: none; }
-.logo .ping { width: 44px; height: 33px; overflow: visible; }
-.head nav { display: flex; gap: 28px; }
-.head nav a { text-decoration: none; line-height: 1.25; padding: 6px 0; border-bottom: 2px solid transparent; }
-.head nav a:is([aria-current], :hover) { border-color: currentColor; }
-.head nav span { display: block; font-size: 18px; }
-.head nav small { color: #b4bcc8; font-size: 14px; }
-.omr .motion { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px; border: 1px solid #7c8798; border-radius: 18px; font-size: 14px; white-space: nowrap; }
-.motion:hover { background: rgba(127,140,160,.2); }
-
-/* The night sky, and the clouds on the way down to the white page */
-.sky { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; mask-image: linear-gradient(#000 72%, transparent); transition: opacity 1.4s; }
-.sky svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: #fff; }
-.twinkle { animation: twinkle 6s ease-in-out infinite; } @keyframes twinkle { 0%, 100% { opacity: .2; } 50% { opacity: .95; } }
-.meteors i { position: absolute; width: 0; height: 0; opacity: 0; animation: glow 18s linear infinite; }
-.meteors b { position: absolute; left: 0; top: -1px; width: var(--long); height: 2px; border-radius: 2px; transform-origin: 0 50%; background: linear-gradient(90deg, #fff, rgba(222,233,255,.75) 14%, rgba(190,210,255,.25) 55%, rgba(190,210,255,0)); animation: fall 18s linear infinite; animation-delay: inherit; }
-@keyframes glow { 0% { opacity: 0; } 2.5%, 8% { opacity: var(--bright); } 13%, 100% { opacity: 0; } }
-@keyframes fall { 0% { transform: rotate(-32deg) scaleX(.3); } 4% { transform: rotate(-32deg) translateX(-150px); } 13%, 100% { transform: rotate(-32deg) translateX(-500px); } }
-.clouds { position: relative; height: 640px; overflow: hidden; background: linear-gradient(180deg, var(--from), #46566f 45%, #a9b8cf 80%, #fff); }
-.clouds.up { background: linear-gradient(0deg, var(--from), #1b2431 30%, #5d6d87 60%, #d5dde8 88%, #fff); } .clouds.up > div { transform: scaleY(-1); }
-.clouds > div { position: absolute; inset: 0; left: -450px; pointer-events: none; }
-.clouds div span { position: absolute; inset: 0; }
-.clouds div i { position: absolute; left: 0; bottom: -1px; width: calc(100% + 1600px); height: 560px; background: 0 100% / 1600px 560px repeat-x; animation: drift 260s linear infinite; }
-.layer0 i { background-image: url("/clouds/0.webp") !important; } .layer1 i { background-image: url("/clouds/1.webp") !important; animation-duration: 190s !important; animation-direction: reverse !important; } .layer2 i { background-image: url("/clouds/2.webp") !important; animation-duration: 150s !important; }
-@keyframes drift { to { transform: translateX(-1600px); } }
-@supports (animation-timeline: view()) { .clouds div span { animation: shift linear both; animation-timeline: view(); } .layer0 { --by: -46px; } .layer1 { --by: 26px; } .layer2 { --by: 0px; } @keyframes shift { from { transform: translateY(var(--by)); } to { transform: translateY(calc(var(--by) * -1)); } } }
-.thread { position: relative; display: block; width: 2px; height: 90px; margin: 0 auto; background: var(--technology-ink); } .clouds .thread { position: absolute; left: calc(50% - 1px); height: 100%; background: var(--mint); }
-.thread i { position: absolute; left: -6px; top: 0; width: 14px; height: 14px; border-radius: 50%; background: inherit; }
-@supports (animation-timeline: view()) { .thread i { animation: travel linear both; animation-timeline: view(); animation-range: cover 20% cover 80%; } } @keyframes travel { from { top: 0; } to { top: calc(100% - 14px); } }
-
-/* The box that explains things */
-.help { border: 0; border-radius: 24px; padding: 0; width: min(900px, calc(100% - 32px)); max-height: 92vh; color: #141b26; background: #f6f8fa; } .help::backdrop { background: rgba(16,22,31,.6); } .help > div { padding: 28px 32px; } .omr .help h2 { font-size: 38px; } .omr .help h3 { font-size: 22px; margin-bottom: 4px; } .help .c2 { gap: 20px 40px; margin-top: 16px; font-size: 16px; } .help p + p { margin-top: 6px; } .help ul { margin: 6px 0 0; padding: 0; list-style: none; }
-
-@media (max-width: 1240px) { .head { gap: 20px; } .head nav { gap: 20px; } .head nav small { display: none; } }
-@media (max-width: 900px) {
-  .omr .w { padding-left: 20px; padding-right: 20px; }
-  .head { flex-wrap: wrap; gap: 2px 10px; } .logo { font-size: 24px; } .logo .ping { width: 38px; height: 28px; } .head nav { order: 3; width: 100%; justify-content: space-between; gap: 8px; } .head nav span { font-size: 16px; } .head nav a { padding: 3px 0; min-height: 30px; }
-  .omr .motion { min-height: 32px; font-size: 13px; padding: 0 10px; }
-  .clouds { height: 470px; } .clouds div i { height: 420px; width: calc(100% + 1200px); background-size: 1200px 420px; animation-name: drift-small; } @keyframes drift-small { to { transform: translateX(-1200px); } }
-  .omr .help h2 { font-size: 30px; } .help > div { padding: 22px; }
+/* The approved design's shared styles, for every On My Radar page. Generated from the design's own style sheet, so class names are the design's. */
+:where(.omr) {
+  .pg{background:#fff;color:#141B26;font:400 17px/1.5 var(--sans),system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;--ping-ink:#141B26;--ping-bg:#DDE3E9;--ping-dot:#1E8562}
+  .pg *{box-sizing:border-box}
+  .pg p,.pg h1,.pg h2,.pg h3,.pg ul,.pg dl,.pg dd{margin:0;text-wrap:pretty}
+  .pg h1,.pg h2,.pg h3,.sf{font-family:var(--serif),Georgia,serif;font-weight:400;letter-spacing:-.015em;text-wrap:balance}
+  .pg h1{font-size:76px;line-height:1}
+  .pg h2{font-size:56px;line-height:1.06}
+  .pg h3{font-size:30px;line-height:1.16}
+  .pg button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+  .pg a{color:inherit;text-underline-offset:4px;text-decoration-thickness:1px}
+  .pg :focus-visible{outline:3px solid #3F56A6;outline-offset:3px}
+  .dk :focus-visible{outline-color:#8FA2E6}
+  .w{max-width:1360px;margin:0 auto;padding:0 32px;width:100%}
+  .mu{color:#4A5464}
+  .sm{font-size:15px;line-height:1.45}
+  strong{font-weight:600}
+  .hd{display:flex;align-items:center;gap:40px;padding-top:18px;padding-bottom:14px}
+  .hd>a{display:block;line-height:0}
+  nav{display:flex;gap:34px;margin-left:auto}
+  .pg nav a{text-decoration:none;padding:6px 0;border-bottom:2px solid transparent;line-height:1.3}
+  .pg nav a[aria-current]{border-color:#141B26}
+  .pg nav a:hover{border-color:#7C8798}
+  nav span{display:block;font-size:18px}
+  nav small{display:block;font-size:14px;color:#4A5464}
+  .pg .bt{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 24px;border-radius:26px;background:#141B26!important;color:#F3F1E8!important;text-decoration:none!important;font-size:17px}
+  .pg .bt:hover{background:#3F56A6!important}
+  .ln{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline!important}
+  .dk{background:#10161F;color:#F3F1E8}
+  .dk .mu{color:#B4BCC8}
+  .pg .dk.tzr .mu{color:#B4BCC8}
+  .pg .dk .bt{background:#F3F1E8!important;color:#141B26!important}
+  .wh{background:#F6F8FA;border-radius:18px;padding:28px}
+  details summary{cursor:pointer;min-height:32px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;list-style:none;font-size:15px}
+  details summary::-webkit-details-marker{display:none}
+  .top2{display:grid;grid-template-columns:auto 1fr;gap:20px 48px;align-items:end;padding-top:10px}
+  .top2 .in{margin:0!important;max-width:74ch;font-size:19px}
+  .smp{display:inline-block;border:1px dashed #4A5464;border-radius:6px;padding:1px 8px;font-size:14px}
+  .sec{padding-top:110px;padding-bottom:110px}
+  .in{font-size:21px;line-height:1.45;max-width:60ch;margin-top:16px!important}
+  .ft{padding-top:28px;padding-bottom:44px}
+  @media(max-width:900px){.top2{grid-template-columns:1fr;gap:10px}.w{padding:0 20px}.hd{flex-wrap:wrap;gap:8px}nav{width:100%;margin:0;justify-content:space-between;gap:10px}nav small{display:none}.pg h1{font-size:52px}.pg h2{font-size:40px}.pg h3{font-size:26px}.sec{padding-top:72px;padding-bottom:72px}.in{font-size:18px}.wh{padding:22px}}
+  @media(prefers-reduced-motion:reduce){.pg *{transition:none!important;animation:none!important}}
+  .sko{position:absolute!important;right:32px;bottom:22px;z-index:6}
+  .end>.sko{display:none!important}
+  .rp3{display:flex;justify-content:flex-end;padding-top:18px}
+  .dk{--ping-ink:#F3F1E8;--ping-bg:#10161F;--ping-dot:#5CC09B}
+  .dk .hd nav small{color:#B4BCC8}
+  .pg .dk nav a[aria-current]{border-color:#F3F1E8}
+  .bn{position:relative;overflow:hidden}
+  .bn .hd{position:relative;z-index:3}
+  .pg h1.h1{font-size:104px;line-height:.98;letter-spacing:-.025em}
+  .sto{position:relative;font:400 30px/1.22 var(--serif),Georgia,serif;letter-spacing:-.01em;min-height:76px}
+  .sto p{pointer-events:none;position:absolute;left:0;top:0;transition:opacity .5s,transform .6s cubic-bezier(.2,.7,.2,1)}
+  .pg .skp{min-height:44px;padding:0 18px;border:1px solid currentColor;border-radius:22px;font-size:15px;display:inline-flex;align-items:center;gap:8px}
+  .pg .skp:hover{background:rgba(127,140,160,.18)}
+  .cd{background:#F6F8FA;border:1px solid #C3CCD7;border-radius:16px;padding:26px}
+  .ar{display:flex!important;align-items:center;gap:9px;font-size:16px}
+  .ar i{width:14px;height:14px;border-radius:50%;flex:none}
+  .pg h2{font-size:48px}
+  .pg .in{font-size:16px;line-height:1.45;margin-top:8px!important;max-width:none;color:#4A5464}
+  .pg .dk .in{color:#B4BCC8}
+  .pg .hd{padding-top:12px;padding-bottom:8px}
+  .pg nav a{padding:4px 0}
+  .xp{margin-top:4px}
+  .xp summary{font-size:15px}
+  .xp p{font-size:15px;line-height:1.45;max-width:80ch;margin-top:4px}
+  .pg .xb{font-size:15px;min-height:36px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:4px}
+  .dlg{position:fixed;inset:0;z-index:20;display:grid;place-items:center;transition:opacity .25s;padding:20px}
+  .pg .scr{position:absolute;inset:0;width:100%;background:rgba(16,22,31,.6)}
+  .dbx{position:relative;background:#F6F8FA;color:#141B26;border-radius:24px;padding:30px 34px;width:min(900px,100%);max-height:min(860px,92vh);overflow:auto}
+  .pg .dbx h2{font-size:38px}
+  .pg .dbx h3{font-size:22px;margin-bottom:4px}
+  .dbx p,.dbx .k{font-size:16px;line-height:1.45}
+  .dg{display:grid;grid-template-columns:1fr 1fr;gap:22px 40px;margin-top:18px}
+  .dbx .k{display:grid;grid-template-columns:20px 1fr;gap:10px;margin-top:8px;align-items:start}
+  .dbx .k i{width:18px;height:18px;border-radius:50%;margin-top:3px}
+  .ph{display:none!important}
+  @media(max-width:900px){.pg h2{font-size:36px}.pg h3{font-size:24px}.pg .in{font-size:15px}.ph{display:revert!important}.nph{display:none!important}.pg .hd{padding-top:10px;padding-bottom:4px;gap:2px}.pg nav a{padding:2px 0;min-height:32px}.dbx{padding:22px}.dg{grid-template-columns:minmax(0,1fr)}.pg .dbx h2{font-size:30px}}
+  @media(max-width:900px){.pg h1.h1{font-size:64px;margin-top:14px}.sto{font-size:24px;min-height:62px}}
+  :has(>.sky){isolation:isolate;position:relative}
+  .sky{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1;transition:opacity 1.4s;-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
+  .sts{position:absolute;inset:0;width:100%;height:100%}
+  .twk circle{animation:twk 6s ease-in-out infinite}
+  .mts{position:absolute;inset:0;transition:opacity 1.6s}
+  .mts i{position:absolute;width:0;height:0;opacity:0;animation:mto 18s linear infinite}
+  .mts b{position:absolute;left:0;top:-1px;width:var(--w);height:2px;border-radius:2px;transform-origin:0 50%;background:linear-gradient(90deg,#fff,rgba(222,233,255,.75) 14%,rgba(190,210,255,.25) 55%,rgba(190,210,255,0))}
+  .mts b:before{content:"";position:absolute;left:-2px;top:-1px;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 8px 2px rgba(200,220,255,.7)}
+  .wk:has(.stp)>.sky{opacity:.45}
+  .mts b{animation:mtb 18s linear infinite;animation-delay:inherit}
+  .op:not(.end)>.sky .mts,.op1:not(.end)>.sky .mts{display:none}
+  @media(prefers-reduced-motion:reduce){.twk circle{animation:none}.pg .mts{display:none}}
+  .bld{position:relative}
+  .bld>.jn{height:100%!important}
+  .bld .rp3{color:#F3F1E8}
+  .pg{--nc0:url(/clouds/0.webp);--nc1:url(/clouds/1.webp);--nc2:url(/clouds/2.webp);}
+  .nimb{height:640px;overflow:hidden;background:linear-gradient(180deg,var(--ngt,#263140),#46566F 45%,#A9B8CF 80%,#fff)}
+  .nimb.nup{background:linear-gradient(0deg,var(--ngt,#07090C),#1B2431 30%,#5D6D87 60%,#D5DDE8 88%,#fff)}
+  .nimb .ncv{position:absolute;inset:0;pointer-events:none}
+  .nimb.nup .ncv{transform:scaleY(-1)}
+  .nimb .ncv i{position:absolute;left:0;bottom:-1px;height:560px;width:calc(100% + 1600px);background:0 100%/1600px 560px repeat-x;animation:cdr var(--t) linear infinite;will-change:transform}
+  .nimb .nc0{background-image:var(--nc0)!important;--t:260s}
+  .nimb .nc1{background-image:var(--nc1)!important;--t:190s;animation-direction:reverse!important}
+  .nimb .nc2{background-image:var(--nc2)!important;--t:150s}
+  .nimb .jn{position:absolute!important;inset:0}
+  .tks+.nimb .ncv{left:-700px}
+  .nimb.nup .ncv{left:-330px}
+  .nimb .ncv i{animation-delay:0s}
+  @supports(animation-timeline:view()){.nimb .ncv span{position:absolute;inset:0;animation:cup linear both;animation-timeline:view()}.nimb .ns0{--u:-46px}.nimb .ns1{--u:26px}.nimb .ns2{--u:0px}}
+  .pg .nimb.nlo{height:470px}
+  .pg .nimb.nlo .ncv i{height:420px;background-size:1200px 420px;width:calc(100% + 1200px);animation-name:cdp}
+  @media(max-width:900px){.nimb{height:470px}.nimb .ncv i{height:420px;background-size:1200px 420px;width:calc(100% + 1200px);animation-name:cdp}}
+  @media(prefers-reduced-motion:reduce){.nimb .ncv i,.nimb .ncv span{animation:none!important}}
 }
-/* "Pause motion" stops whatever loops. Anyone whose device asks for less movement gets the finished page and no button. */
-:root[data-still] .omr :is(.twinkle, .meteors i, .meteors b, .clouds i, [data-loop]) { animation-play-state: paused !important; } :root[data-still] .meteors { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .omr *, .omr *::before, .omr *::after { animation: none !important; transition: none !important; } .meteors, .omr .motion { display: none; } }
+@keyframes twk{0%,100%{opacity:.2}50%{opacity:.95}}
+@keyframes mto{0%{opacity:0}2.5%{opacity:var(--o)}8%{opacity:var(--o)}13%,100%{opacity:0}}
+@keyframes mtb{0%{transform:rotate(-32deg) translateX(0) scaleX(.3)}4%{transform:rotate(-32deg) translateX(-150px) scaleX(1)}13%,100%{transform:rotate(-32deg) translateX(-500px) scaleX(1)}}
+@keyframes cdr{to{transform:translateX(-1600px)}}
+@keyframes cup{from{transform:translateY(var(--u))}to{transform:translateY(calc(var(--u)*-1))}}
+@keyframes cdp{to{transform:translateX(-1200px)}}

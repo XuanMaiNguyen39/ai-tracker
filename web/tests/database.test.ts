@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { connect } from "../db/connect.ts";
 import { migrate, type Db } from "../db/migrate.ts";
+import { addMoves } from "../db/radar.ts";
 import { loadSample } from "../db/sample.ts";
 import { EVIDENCE_KINDS, READERS, TOPICS } from "../src/lib/records.ts";
 import { LABELS, QUESTIONS, score, VERSION_1 } from "../src/lib/scoring.ts";
@@ -257,12 +258,22 @@ test("quotes stay with the owner, and the pipeline sees only saved notes", async
 
 test("a reader role reaches views only, and sees no private field", async () => {
   const tables = (await all("select table_name from information_schema.tables where table_schema = 'tracker'")).map((t) => t.table_name);
-  assert.equal(tables.length, 66);
+  assert.equal(tables.length, 67);
   for (const role of ["reader", "public_reader"]) for (const table of tables) await refused(role, `select from tracker.${table}`, DENIED);
   for (const view of ["items", "sources"]) await refused("public_reader", `select from pilot.${view}`, DENIED);
   for (const role of ["reader", "public_reader"]) await refused(role, `insert into ${role === "reader" ? "pilot" : "public_site"}.finds (title) values ('x')`, /permission denied|cannot insert/);
   const fields = (await all("select column_name from information_schema.columns where table_schema in ('pilot', 'public_site')")).map((c) => c.column_name);
   for (const hidden of ["supporting_passage", "owner_note", "cleared_by", "cleared_on", "basis", "clearance", "quote", "reading_note_id", "terms_clause", "stored_copy"]) assert.ok(!fields.includes(hidden), hidden);
+});
+
+test("market moves are added once, readers see those not hidden, and the public set has none", async () => {
+  const move = { side: "crm" as const, company: "Example CRM", what: "Changed a made-up price", why: "A made-up reason", publisher: "Example News", date: "1 December 2026", url: "https://moves.example.com/a" };
+  assert.deepEqual([await addMoves(db, [move]), await addMoves(db, [move])], [1, 0]);
+  assert.equal((await allowed("reader", "select company from pilot.market_moves where url = 'https://moves.example.com/a'")).length, 1);
+  await db.query("update tracker.market_move set hidden = true where url = $1", [move.url]);
+  assert.equal((await allowed("reader", "select company from pilot.market_moves where url = 'https://moves.example.com/a'")).length, 0);
+  await refused("reader", "insert into tracker.market_move (side) values ('crm')", DENIED);
+  await refused("public_reader", "select from pilot.market_moves", DENIED);
 });
 
 test("the public set shows nothing that rests on a Person-only source", async () => {

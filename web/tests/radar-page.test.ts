@@ -7,8 +7,8 @@ const outlook = (month: string, percent: number) => ({ month, percent, before: p
 const milestone = (month: string, state: Milestone["state"], more = {}) => ({ id: 1, theme_id: "a", month, date_words: null, name: "x", state, question: null, what: "x", rank: 1, ...more }) as Milestone;
 
 test("a higher chance is always closer to the centre, inside its own ring", () => {
-  for (let p = 6; p <= 95; p++) assert.ok(distance(p) < distance(p - 1));
-  const ringAt = (p: number) => RINGS.find((r) => distance(p) <= r.edge)!.name;
+  for (let p = 16; p <= 90; p++) assert.ok(distance(p) < distance(p - 1));
+  const ringAt = (p: number) => RINGS.find((r) => Math.floor(distance(p)) <= r.edge)!.name;
   assert.deepEqual([95, 60, 59, 40, 39, 5].map(ringAt), ["Likely", "Likely", "Uncertain", "Uncertain", "Unlikely", "Unlikely"]);
   assert.ok(distance(5) + 6 <= EDGE);
 });

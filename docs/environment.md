@@ -60,6 +60,7 @@ Run these in `web/`. All are free.
 | `npm run typecheck` | Checks that the parts of the code fit together |
 | `DATABASE_URL=... npm run db:migrate` | Builds or updates the online database. Without an address it only tries the steps on a throwaway one |
 | `npm run db:local -- sample` | Builds a throwaway database of made-up records in `web/.local/`. Use `trial` for the private real ones |
+| `npm run db:online -- moves` | Runs the database steps that are new and adds the market moves that are not online yet. Safe to run twice |
 | `npm run db:online -- update` | Brings an online database that holds the first version up to On My Radar. It deletes nothing, and undoes its additions if it is interrupted. Keep the Mac's lid open. Already done on 1 January 2027 |
 | `npm run db:online` | The owner runs this once, to fill a new Neon database with the trial records and connect the website |
 | `npm run build && npm run test:site` | Builds the site, then visits it as a stranger and as the owner. It opens every page in Chrome at three sizes and checks accessibility and each special state |

@@ -1,7 +1,7 @@
 /** The paths on the Skills page. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkDue, pathsThrough, skillPaths } from "../src/lib/skills.ts";
+import { checkDue, linked, pathsThrough, skillPaths } from "../src/lib/skills.ts";
 
 const human = [{ id: "a" }, { id: "b" }, { id: "c" }], technical = [{ id: 1 }, { id: 2 }];
 const link = (human_skill_id: string, theme_id: string, skill_id: number | null, signal: string) => ({ human_skill_id, theme_id, skill_id, signal });
@@ -22,4 +22,9 @@ test("Choosing something shows its paths, or lights it alone", () => {
 
 test("A certification needs checking again after 31 days", () => {
   assert.deepEqual([null, "2026-12-01", "2026-11-30"].map((d) => checkDue(d, "2027-01-01")), [true, false, true]);
+});
+
+test("A source whose words are not in the text is still linked, by its name after the text", () => {
+  const parts = linked("A made-up finding.", [{ name: "Example study", url: "https://example.com/study" }] as Parameters<typeof linked>[1]);
+  assert.deepEqual(parts, [{ words: "A made-up finding." }, { words: " " }, { words: "Example study", url: "https://example.com/study" }]);
 });

@@ -42,7 +42,7 @@ export const toneOf = (s: Judged): Tone => (s.rating.level !== "act_now" ? s.rat
 // The chart. RICE goes right on a scale where each doubling is the same step, so small scores stay readable. Need goes up from 5.
 export type Shape = { width: number; height: number; box: { left: number; top: number; right: number; bottom: number }; step: number; top: number; unit: number; six: number; size: number; /** Each line sits this far below its value, so a dot exactly on the line is clearly inside. */ room: number };
 export const WIDE: Shape = { width: 850, height: 500, box: { left: 34, top: 4, right: 844, bottom: 466 }, six: 544, step: 81.2, top: 34, unit: 80.4, size: 27, room: 15 };
-export const NARROW: Shape = { width: 350, height: 330, box: { left: 26, top: 4, right: 348, bottom: 298 }, six: 223.7, step: 28.4, top: 34, unit: 46.8, size: 25, room: 8 };
+export const NARROW: Shape = { width: 350, height: 330, box: { left: 26, top: 4, right: 348, bottom: 298 }, six: 223.7, step: 28.4, top: 34, unit: 46.8, size: 25, room: 14 };
 
 export const chartX = (rice: number, c: Shape) => Math.max(c.box.left + c.room, Math.min(c.box.right - c.room, c.six + c.step * Math.log2(Math.max(rice, 0.01) / 6)));
 export const chartY = (need: number, c: Shape) => Math.min(c.box.bottom - c.room, c.top + (10 - need) * c.unit);

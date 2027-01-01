@@ -62,3 +62,5 @@ const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "E
 export const count = (n: number) => NUMBERS[n] ?? String(n);
 
 export const isLabel = (value: unknown): value is Label => value === "Gold" || value === "Promising" || value === "Watch" || value === "Unproven";
+/** 31 Dec 2026, for places with little room. */
+export const shortDate = (d: string) => fullDate(d).replace(/ ([A-Z][a-z]{2})[a-z]* /, " $1 ");

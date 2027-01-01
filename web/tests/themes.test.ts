@@ -23,7 +23,8 @@ test("A dot sits in the ring its chance belongs to", () => {
 });
 
 test("Bars share one scale with the line we predict, and units read naturally", () => {
-  assert.equal(longest({ readings: [{ value: 24 }], line: 30 } as Measure), 30);
+  assert.equal(longest({ readings: [{ value: 24 }], line: 30, unit: "%" } as Measure), 45);
+  assert.equal(longest({ readings: [{ value: 80 }], line: 60, unit: "%" } as Measure), 96); // never wider than its box
   assert.deepEqual([shown(24.7, "%"), shown(209, "$ billion"), shown(1.9, " points"), shown(1, "number")], ["24.7%", "$209 billion", "1.9 points", "1"]);
   assert.equal(endOf("2027-02-01"), "2027-02-28");
 });

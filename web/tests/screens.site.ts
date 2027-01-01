@@ -200,7 +200,7 @@ for (const [name, path, site, expected] of STATES) {
 }
 
 const desk = (where: string, more: { scripts?: boolean } = {}) => open(`/desk?step=${where}`, { site: "desk", ...more });
-const entry = (page: Page, name: string | RegExp) => page.locator(".things > li", { has: page.getByRole("heading", { name }) });
+const entry = (page: Page, name: string | RegExp) => page.locator(".it", { has: page.getByRole("heading", { name }) });
 
 test("a stranger cannot reach the desk's actions", async () => {
   const page = await desk("start");
@@ -217,7 +217,7 @@ test("the owner starts the month, and pressing twice starts nothing twice", asyn
   const [page, second] = [await desk("start"), await desk("start")];
   for (const p of [page, second]) {
     await p.getByRole("button", { name: "Start the December run" }).click();
-    await p.getByText("The month has begun, and your reading list is ready.").waitFor();
+    await p.getByRole("button", { name: "December run started" }).waitFor();
   }
   assert.match(await words(page), /December run started/);
   await done(second);
@@ -226,7 +226,7 @@ test("the owner starts the month, and pressing twice starts nothing twice", asyn
 
 test("a note keeps its draft, asks for every part, and holds the quote apart", async () => {
   const page = await desk("read");
-  const first = await page.locator(".names [aria-current]").innerText();
+  const first = await page.locator(".fl0 [aria-current]").innerText();
   await page.getByLabel(/^Title/).fill("Example yearly report");
   await page.getByLabel(/^Date/).fill("2026-12-10");
   await page.getByText("Draft kept", { exact: true }).waitFor();
@@ -242,7 +242,7 @@ test("a note keeps its draft, asks for every part, and holds the quote apart", a
   await page.getByRole("button", { name: "Save and next" }).click();
   await page.getByText("Saved.", { exact: true }).waitFor();
   assert.match(await words(page), /1 of 2 done/);
-  assert.notEqual((await page.locator(".names [aria-current]").innerText()).split("\n")[0], first.split("\n")[0], "the next source opens");
+  assert.notEqual((await page.locator(".fl0 [aria-current]").innerText()).split("\n")[0], first.split("\n")[0], "the next source opens");
   await page.getByRole("button", { name: "Skip" }).click();
   await page.getByText("Skipped. It counts as unread.").waitFor();
   assert.match(await words(page), /1 of 2 done/);
@@ -253,8 +253,8 @@ test("the owner accepts, lowers and rejects, and lowering or rejecting needs a r
   const page = await desk("review");
   const left = async () => Number((await words(page)).match(/(\d+) signals still need you/)![1]);
   const all = await left();
-  assert.match(await page.locator(".things > li").first().innerText(), /The checker questioned: the title/, "what the checker held back comes first");
-  await page.locator(".things > li").first().getByRole("button", { name: /^Accept/ }).click();
+  assert.match(await page.locator(".it").first().innerText(), /The checker questioned: the title/, "what the checker held back comes first");
+  await page.locator(".it").first().getByRole("button", { name: /^Accept/ }).click();
   await page.getByText("Accepted.", { exact: true }).waitFor();
   assert.equal(await left(), all - 1);
 
@@ -282,7 +282,7 @@ test("the owner accepts, lowers and rejects, and lowering or rejecting needs a r
 test("a chance can only change by taking a signal out, and putting it back restores it", async () => {
   const page = await desk("review&tab=chances");
   const chance = () => entry(page, "Example returns (made up)");
-  const now = async () => (await chance().locator(".move").innerText()).replace(/\s+/g, " ");
+  const now = async () => (await chance().locator(".mvn").innerText()).replace(/\s+/g, " ");
   assert.equal(await page.locator("input[type=number], input[type=range]").count(), 0);
   const first = await now();
   await chance().locator("summary", { hasText: "Take it out" }).first().click();
@@ -290,7 +290,7 @@ test("a chance can only change by taking a signal out, and putting it back resto
   await chance().getByRole("button", { name: "Take it out" }).first().click();
   await page.getByText("Taken out, and the chance has been worked out again.").waitFor();
   assert.notEqual(await now(), first);
-  assert.match(await chance().innerText(), /Taken out: Counted twice\./);
+  assert.match(await chance().innerText(), /was taken out: Counted twice\./);
   await chance().getByRole("button", { name: /^Put it back/ }).click();
   await page.getByText("Put back, and the chance has been worked out again.").waitFor();
   assert.equal(await now(), first);
@@ -323,7 +323,7 @@ test("themes and new finds change only when the owner says so", async () => {
 
 test("a source's terms are confirmed only after opening them, and clearing one needs all three answers", async () => {
   const page = await open("/desk/sources?q=Example+Research", { site: "desk" });
-  const source = page.locator("details.source").first();
+  const source = page.locator("details.src").first();
   await source.locator("summary").first().click();
   assert.equal(await source.getByRole("button", { name: /^Terms (are|have)/ }).count(), 0);
   await page.context().route("https://**", (route) => route.fulfill({ body: "Example terms" }));
@@ -348,14 +348,16 @@ test("a source's terms are confirmed only after opening them, and clearing one n
 
 test("the desk works without browser code, and closing a month needs a tick and fixes it", async () => {
   const page = await desk("finish", { scripts: false });
-  await page.getByText(/^See which/).click();
+  await page.getByText(/^Which /).click();
   await page.getByRole("button", { name: /^Add to January/ }).first().click();
   assert.match(await words(page), /Added to next month\./);
+  await page.locator("summary", { hasText: "Close December 2026" }).click();
   await page.getByRole("checkbox").evaluate((box: HTMLInputElement) => { box.required = false; });
-  await page.getByRole("button", { name: "Close December 2026" }).click();
+  await page.getByRole("button", { name: "Yes, close it" }).click();
   assert.match(await words(page), /The month is still open\. Tick the box first\./);
+  await page.locator("summary", { hasText: "Close December 2026" }).click();
   await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Close December 2026" }).click();
+  await page.getByRole("button", { name: "Yes, close it" }).click();
   assert.match(await words(page), /January 2027, in four steps\..*The month is closed and fixed\./);
   await done(page);
 });
@@ -375,15 +377,15 @@ const SHORT_PHONE = { width: 390, height: 760 };
 const radar = async (view = SMALL_LAPTOP, site: Site = "sample") => {
   const page = await open("/radar", { view, site });
   await page.getByRole("button", { name: "Skip the opening" }).click();
-  await page.locator('.op[data-scene="done"]').waitFor();
+  await page.locator('.op.end').waitFor();
   return page;
 };
-const places = (page: Page) => page.locator(".spot").evaluateAll((all) => all.map((d) => (d as HTMLElement).style.cssText.replace(/opacity.*/, "")));
+const places = (page: Page) => page.locator(".dt").evaluateAll((all) => all.map((d) => (d as HTMLElement).style).filter((d) => d.visibility === "visible").map((d) => `${d.left} ${d.top}`));
 
 for (const [name, view] of [["a small laptop", SMALL_LAPTOP], ["a short laptop", SHORT_LAPTOP], ["a wide window", { width: 1440, height: 820 }], ["a phone", PHONE], ["a short phone", SHORT_PHONE]] as const) test(`The radar and its timeline fit one screen on ${name}`, async () => {
   const page = await radar(view);
   await page.waitForTimeout(1700); // the opening's last movement
-  const seen = await page.evaluate(() => ({ line: document.querySelector(".line")!.getBoundingClientRect().bottom, over: document.documentElement.scrollWidth - innerWidth, title: document.querySelector("h1")!.getClientRects().length, height: document.querySelector("h1 .sf")!.getBoundingClientRect().height, size: parseFloat(getComputedStyle(document.querySelector("h1 .sf")!).fontSize) }));
+  const seen = await page.evaluate(() => ({ line: document.querySelector("#tl")!.getBoundingClientRect().bottom, over: document.documentElement.scrollWidth - innerWidth, title: document.querySelector("h1")!.getClientRects().length, height: document.querySelector("h1 .wd")!.getBoundingClientRect().height, size: parseFloat(getComputedStyle(document.querySelector("h1 .wd")!).fontSize) }));
   assert.ok(seen.line <= view.height + 0.5, `the timeline ends at ${seen.line}`);
   assert.ok(seen.over <= 0, "the page is wider than the screen");
   assert.ok(seen.height < seen.size * 1.6, "the title takes more than one line");
@@ -399,8 +401,8 @@ test("The opening can be skipped, plays once a visit, and is not shown with redu
   await calm.evaluate(() => sessionStorage.clear());
   await calm.emulateMedia({ reducedMotion: "reduce" });
   await calm.reload();
-  assert.equal(await calm.locator('.op[data-scene="done"]').count(), 1);
-  assert.equal(await calm.locator(".motion").isVisible(), false, "nothing moves, so there is nothing to pause");
+  assert.equal(await calm.locator('.op.end').count(), 1);
+  assert.equal(await calm.locator(".pmb").isVisible(), false, "nothing moves, so there is nothing to pause");
   await calm.context().close();
 });
 
@@ -423,16 +425,16 @@ test("Pause motion stops everything that loops, carries to the next page, and ca
 test("The timeline waits for Start, tells the story beside it, and leaves the side panel alone", async () => {
   const page = await radar();
   assert.equal(await page.getByText("What happened").count(), 0);
-  await page.locator(".name").first().click();
-  const panel = await page.locator(".panel").innerText();
+  await page.locator(".lb").first().click();
+  const panel = await page.locator(".thm").innerText();
   await page.getByRole("button", { name: "Start the timeline" }).click();
   await page.getByText("What happened").waitFor();
-  assert.equal(await page.locator(".panel").innerText(), panel);
+  assert.equal(await page.locator(".thm").innerText(), panel);
   await page.getByRole("button", { name: "Pause", exact: true }).click();
-  await page.locator(".stops button").last().click();
-  assert.equal(await page.locator(".teaser").count(), 1, "a month ahead covers the radar with its question");
+  await page.locator(".mb").last().click();
+  assert.equal(await page.locator('.tzr[aria-hidden="false"]').count(), 1, "a month ahead covers the radar with its question");
   await page.getByRole("button", { name: "Back to today’s radar" }).click();
-  assert.equal(await page.locator(".teaser").count(), 0);
+  assert.equal(await page.locator('.tzr[aria-hidden="false"]').count(), 0);
   await page.context().close();
 });
 
@@ -440,11 +442,11 @@ test("A past month shows the dots where they were, today brings them back, and a
   const page = await radar();
   const today = await places(page);
   assert.equal(today.length, 5);
-  assert.equal(await page.locator(".name", { hasText: "Too early to say" }).count(), 1);
-  await page.locator(".stops button").first().click();
+  assert.equal(await page.locator(".lb", { hasText: "Too early to say" }).count(), 1);
+  await page.locator(".mb").first().click();
   const before = await places(page);
   assert.equal(before.filter((place, n) => place !== today[n]).length, 3, "the sample moved three themes after October");
-  await page.locator('.stops button:not([data-coming])').last().click();
+  await page.locator('.mb:not(.tz)').last().click();
   assert.deepEqual(await places(page), today);
   await page.context().close();
 });
@@ -462,6 +464,8 @@ test("The radar's help opens by keyboard and Escape closes it", async () => {
 test("The radar page has no accessibility faults, on both sizes, with a theme and a coming month open", async () => {
   for (const view of [SMALL_LAPTOP, PHONE]) {
     const page = await radar(view);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.reload({ waitUntil: "networkidle" }); // cards that fade in while scrolling are judged when they are fully shown
     await page.waitForTimeout(1700);
     const check = async (state: string) => {
       const { violations } = await new AxeBuilder({ page }).analyze();
@@ -469,10 +473,10 @@ test("The radar page has no accessibility faults, on both sizes, with a theme an
     };
     await check("first view");
     await page.locator("details").evaluateAll((all) => all.forEach((d) => ((d as HTMLDetailsElement).open = true)));
-    if (view === PHONE) await page.locator("select").selectOption({ index: 1 }); else await page.locator(".name").first().click();
-    await page.getByRole("button", { name: "How is this decided?" }).click();
+    if (view === PHONE) await page.locator("select").selectOption({ index: 1 }); else await page.locator(".lb").first().click();
     await check("theme open");
-    await page.getByRole("button", { name: "Previous month" }).click();
+    // On a phone the month buttons appear only once the timeline is running, so the slider does it
+    if (view === PHONE) await page.locator(".tri input").press("ArrowLeft"); else await page.getByRole("button", { name: "Previous month" }).click();
     await page.waitForTimeout(900);
     await check("a past month");
     await page.context().close();
@@ -481,7 +485,7 @@ test("The radar page has no accessibility faults, on both sizes, with a theme an
 
 test("Without JavaScript the radar still shows today's finished picture", async () => {
   const page = await open("/radar", { scripts: false });
-  assert.equal(await page.locator(".spot").count(), 5);
+  assert.equal((await places(page)).length, 5);
   await page.context().close();
 });
 
@@ -496,14 +500,14 @@ const signals = async (view = SMALL_LAPTOP, path = "/signals", site: Site = "sam
   const page = await open(path, { view, site });
   const skip = page.getByRole("button", { name: "Skip the opening" });
   if (await skip.count()) await skip.click();
-  await page.locator(".first-view[data-done]").waitFor();
+  await page.locator(".op1.end").waitFor();
   return page;
 };
-const rows = (page: Page) => page.locator(".signal-row").count();
+const rows = (page: Page) => page.locator(".rw").count();
 
 for (const [name, view] of [["a wide window", { width: 1440, height: 820 }], ["a short laptop", SHORT_LAPTOP], ["a short phone", SHORT_PHONE]] as const) test(`The signal chart fits one screen on ${name}`, async () => {
   const page = await signals(view);
-  const seen = await page.evaluate(() => ({ height: document.querySelector(".first-view")!.getBoundingClientRect().height, over: document.documentElement.scrollWidth - innerWidth }));
+  const seen = await page.evaluate(() => ({ height: document.querySelector(".op1")!.getBoundingClientRect().height, over: document.documentElement.scrollWidth - innerWidth }));
   assert.ok(seen.height <= view.height + 1, `the first view is ${seen.height} high`);
   assert.ok(seen.over <= 0, "the page is wider than the screen");
   await page.context().close();
@@ -520,15 +524,15 @@ test("No page scrolls sideways on the narrowest phone", async () => {
 test("A dot and its row point at each other, and an opened signal shows both sides of its evidence", async () => {
   const page = await signals();
   await page.getByRole("button", { name: "All time" }).click();
-  const dot = page.locator(".plot.wide .signal-dot").nth(2);
+  const dot = page.locator(".sd").nth(2);
   await dot.click();
   const name = await dot.locator("span").innerText();
-  assert.equal(await page.locator(".chosen h3").innerText(), name);
-  assert.match(await page.locator(".signal-row[data-chosen]").innerText(), new RegExp(name));
-  await page.locator(".signal-row:not([data-chosen]) .row-head").first().click();
-  const row = page.locator(".signal-row[data-chosen]");
+  assert.equal(await page.locator(".c2 h3").innerText(), name);
+  assert.match(await page.locator(".rw.sel").innerText(), new RegExp(name));
+  await page.locator(".rw:not(.sel) .rh").first().click();
+  const row = page.locator(".rw.sel");
   for (const words of ["What happened", "For", "Against", "RICE score", "Need score"]) await row.getByText(words, { exact: true }).waitFor();
-  assert.equal(await page.locator('.plot.wide .signal-dot[aria-pressed="true"] span').innerText(), await row.locator(".row-head strong").innerText());
+  assert.equal(await page.locator('.sd[aria-pressed="true"] span').innerText(), await row.locator(".rh strong").innerText());
   await page.context().close();
 });
 
@@ -541,7 +545,7 @@ test("Filters dim dots, say how many signals remain, and offer a way back when n
   const some = await rows(page);
   assert.ok(some > 0 && some < every);
   await page.getByText(`Showing ${some} of ${every}`).waitFor();
-  assert.ok(await page.locator(".plot.wide .signal-dot[data-dim]").count());
+  assert.ok(await page.locator(".sd.dim").count());
   await page.getByRole("button", { name: /More filters/ }).click();
   await page.getByLabel("Type of signal").selectOption("Open source");
   await page.getByText("No signals match.").waitFor();
@@ -552,7 +556,7 @@ test("Filters dim dots, say how many signals remain, and offer a way back when n
 
 test("A theme on the radar leads to its signals", async () => {
   const page = await radar();
-  await page.locator(".name").first().click();
+  await page.locator(".lb").first().click();
   await page.getByRole("link", { name: "See its signals" }).click();
   await page.waitForURL(/signals\?theme=/);
   assert.notEqual(await page.getByLabel("Theme", { exact: true }).inputValue(), "");
@@ -565,7 +569,7 @@ test("The Signals page has no accessibility faults, on both sizes, with a signal
     const page = await signals(view);
     await page.getByRole("button", { name: "All time" }).click();
     await page.getByRole("button", { name: /More filters/ }).click();
-    await page.locator(".row-head").first().click();
+    await page.locator(".rh").first().click();
     await page.waitForTimeout(1700);
     const { violations } = await new AxeBuilder({ page }).analyze();
     assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`), []);
@@ -585,12 +589,12 @@ test("Signals works without JavaScript and before there is anything to show", as
 // Ideas
 for (const [name, view] of [["a wide window", { width: 1440, height: 820 }], ["a short laptop", SHORT_LAPTOP]] as const) test(`The Ideas opening and its first six steps each fit one screen on ${name}`, async () => {
   const page = await open("/ideas", { view });
-  const high = () => page.evaluate(() => document.querySelector(".first-view")!.getBoundingClientRect().height);
+  const high = () => page.evaluate(() => document.querySelector(".op1")!.getBoundingClientRect().height);
   assert.ok((await high()) <= view.height + 1);
   await page.getByRole("button", { name: "Skip the opening" }).click();
   await page.getByRole("button", { name: "Start the walkthrough" }).click();
   for (let n = 1; n <= 6; n++) {
-    await page.locator('.step-row [aria-current="step"] b', { hasText: String(n) }).waitFor();
+    await page.locator('.stp [aria-current="step"] b', { hasText: String(n) }).waitFor();
     assert.ok((await high()) <= view.height + 1, `step ${n} is ${await high()} high`);
     await page.getByRole("button", { name: /^Next: / }).click();
   }
@@ -603,24 +607,24 @@ test("Every idea is shown with its reason, and a choice made in one step follows
   await page.getByRole("button", { name: /Claims automation/ }).click();
   await page.getByRole("button", { name: /^Next: / }).click();
   await page.getByRole("button", { name: /Best and worst/ }).click();
-  await page.locator(".answer").getByText("Claims adviser", { exact: true }).waitFor();
+  await page.locator(".pn").getByText("Claims adviser", { exact: true }).waitFor();
   await page.getByRole("button", { name: /^Next: / }).click();
-  assert.equal(await page.locator("[data-here] strong").innerText(), "Claims adviser");
-  assert.equal(await page.locator(".verdict-card").count(), 12);
-  for (const card of await page.locator('[data-outcome="dropped"], [data-outcome="merged"]').allInnerTexts()) assert.match(card, /(Dropped|Merged)\. \S+/);
-  assert.equal(await page.locator(".verdict-card", { hasText: "Rules checker" }).getByRole("link", { name: "See it" }).count(), 1);
-  await page.getByRole("button", { name: "Step 5 Weigh" }).click();
-  await page.locator(".weigh-cell[data-out]").getByText("Readiness review").waitFor();
+  assert.equal(await page.locator(".c3.hot strong").innerText(), "Claims adviser");
+  assert.equal(await page.locator(".c3").count(), 12);
+  for (const card of await page.locator(".c3.d, .c3.m").allInnerTexts()) assert.match(card, /(Dropped|Merged)\. \S+/);
+  assert.equal(await page.locator(".c3", { hasText: "Rules checker" }).getByRole("link", { name: "See it" }).count(), 1);
+  await page.getByRole("button", { name: /^Step 5 Weigh/ }).click();
+  await page.locator(".x.no").getByText("Readiness review").waitFor();
   await page.context().close();
 });
 
 test("The best guesses are in order of proof, and choosing one shows its way forward with the others in reach", async () => {
   const page = await open("/ideas?step=6");
-  assert.deepEqual(await page.locator(".guess h3").allInnerTexts(), ["Newcomers first", "Decision register", "Small-firm workshop"]); // the 80-point review was ruled out as too slow
+  assert.deepEqual(await page.locator(".f6 h3").allInnerTexts(), ["Newcomers first", "Decision register", "Small-firm workshop"]); // the 80-point review was ruled out as too slow
   await page.getByRole("button", { name: "Choose this idea" }).nth(1).click();
   for (const name of ["What AI does", "What people do", "What you need", "Who has done this", "First test", "Your way in"]) await page.getByRole("heading", { name }).waitFor();
-  await page.locator(".others").getByRole("button", { name: "Newcomers first" }).click();
-  await page.locator(".chosen").getByRole("heading", { name: "Newcomers first" }).waitFor();
+  await page.locator(".oth").getByRole("button", { name: "Newcomers first" }).click();
+  await page.locator("#way").getByRole("heading", { name: "Newcomers first" }).waitFor();
   await page.context().close();
 });
 
@@ -629,16 +633,16 @@ test("A visitor can finish their own idea without typing, copy it, and nothing i
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   const sent: string[] = [];
   page.on("request", (r) => { if (r.method() !== "GET") sent.push(r.url()); });
-  const press = (name: string) => page.locator(".own").getByRole("button", { name, exact: true }).click();
+  const press = (name: string) => page.locator(".sb").getByRole("button", { name, exact: true }).click();
   const next = () => page.getByRole("button", { name: /^Next: / }).click();
   await page.getByLabel("Search the signals").fill("claims");
-  await page.locator(".signal-list button").first().click();
+  await page.locator(".sgl button").first().click();
   await press("Who loses if"); await press("nobody checks the results?"); await next();
   await press("New Zealand"); await press("Finance"); await next();
   await press("Small firms"); await press("Check it is right"); await press("A plain guide for finance in New Zealand"); await next();
   await page.getByLabel(/A plain guide/).selectOption({ label: "Drop it: it would be guesswork" }); await next();
   await press("Help small firms check it is right"); await press("Track");
-  await page.locator(".own").getByRole("button", { name: "Dashboard Good fit" }).click(); await next();
+  await page.locator(".sb").getByRole("button", { name: "Dashboard Good fit" }).click(); await next();
   await press("Several weeks"); await press("Within 3 months");
   await page.getByText("This one may arrive too late.").waitFor(); await next();
   await press("Nobody yet that I found"); await press("Ask one firm if it would pay");
@@ -665,7 +669,7 @@ test("The Ideas page has no accessibility faults in any step, on both sizes", as
 
 test("Ideas works without JavaScript and before there is anything to show", async () => {
   const still = await open("/ideas?step=3", { scripts: false });
-  assert.equal(await still.locator(".verdict-card").count(), 12);
+  assert.equal(await still.locator(".c3").count(), 12);
   await still.context().close();
   const empty = await open("/ideas", { site: "empty" });
   await empty.getByText("No ideas yet.").waitFor();
@@ -675,49 +679,52 @@ test("Ideas works without JavaScript and before there is anything to show", asyn
 test("Skills fills the window, and one path plays at a time from a human skill to a technical one", async () => {
   for (const view of [{ width: 1440, height: 820 }, { width: 1366, height: 650 }, { width: 390, height: 760 }]) {
     const page = await open("/skills", { view });
-    assert.equal(Math.round(await page.locator(".first-view").evaluate((e) => e.getBoundingClientRect().height)), view.height);
+    assert.equal(Math.round(await page.locator(".op1").evaluate((e) => e.getBoundingClientRect().height)), view.height);
     await page.context().close();
   }
   const page = await open("/skills");
-  assert.deepEqual(await page.locator("main h2:visible").allInnerTexts(), ["Human skills", "Themes", "Technical skills", "Human skills", "AI and people", "Technical skills", "Certifications"]);
+  assert.deepEqual(await page.locator("main h2:visible").allInnerTexts(), ["Human skills", "AI and people", "Technical skills", "Certifications"]);
   await page.getByRole("button", { name: "Skip the opening" }).click();
-  await page.getByText("Path 1 of 5").waitFor();
-  assert.equal(await page.locator(".node[data-lit]").count(), 1);
+  await page.locator(".pbt:visible").getByText("Path 1 of 5").waitFor();
+  assert.equal(await page.locator(".nn.on").count(), 1);
   await page.waitForTimeout(4200);
-  assert.deepEqual(await page.locator(".node[data-lit]").allInnerTexts(), ["Critical thinking", "Example returns", "Measure results"]);
-  assert.equal(await page.locator(".lines path").count(), 3);
-  await page.getByText("Path 2 of 5").waitFor(); // it moves on by itself
+  assert.deepEqual(await page.locator(".nn.on").allInnerTexts(), ["Judgment and ethics", "Example rules", "Keep good records"]);
+  assert.equal(await page.locator(".lk.on").count(), 3);
+  await page.locator(".pbt:visible").getByText("Path 2 of 5").waitFor(); // it moves on by itself
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await page.waitForTimeout(4500);
-  assert.match(await page.locator(".caption").innerText(), /Path 2 of 5/);
+  assert.match(await page.locator(".pbt:visible").innerText(), /Path 2 of 5/);
   await page.getByRole("button", { name: "Next path" }).click();
-  await page.getByText("Path 3 of 5").waitFor();
+  await page.locator(".pbt:visible").getByText("Path 3 of 5").waitFor();
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await page.getByText("Path 2 of 5").waitFor();
+  await page.locator(".pbt:visible").getByText("Path 2 of 5").waitFor();
   await page.context().close();
 });
 
 test("Choosing a skill or a theme shows only its paths, and a skill nothing stresses says so", async () => {
   const page = await open("/skills");
   await page.getByRole("button", { name: "Skip the opening" }).click();
-  const press = (name: string) => page.locator(".web").getByRole("button", { name, exact: true }).click();
+  const press = (name: string) => page.locator(".mpx").getByRole("button", { name, exact: true }).click();
   await press("Example service");
-  await page.getByText("Path 1 of 2").waitFor();
-  assert.ok(await page.locator(".node[data-dim]").count() > 5);
+  await page.locator(".pbt:visible").getByText("Path 1 of 2").waitFor();
+  assert.ok(await page.locator(".nn.dm").count() > 5);
   await press("Creativity");
-  await page.getByText("Creativity helps in any job. No signal stresses it yet, so it has no path.").waitFor();
+  await page.locator(".pbt:visible").getByText("Creativity helps in any job. No signal stresses it yet, so it has no path.").waitFor();
   await page.getByRole("button", { name: "Show every path" }).click();
-  await page.getByText("Path 1 of 5").waitFor();
+  await page.locator(".pbt:visible").getByText("Path 1 of 5").waitFor();
   await page.context().close();
 });
 
-test("With less movement asked for, or no JavaScript, every path shows at once and stands still", async () => {
+test("With less movement asked for, or no JavaScript, a whole path shows at once and stands still", async () => {
   const page = await open("/skills");
   await page.evaluate(() => sessionStorage.clear());
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
-  assert.equal(await page.locator(".lines[data-all] path").count(), 12); // four paths of three lines
-  assert.match(await page.locator(".caption").innerText(), /all at once/);
+  const shown = () => page.locator(".nn.on").allInnerTexts();
+  const before = await shown();
+  assert.equal(before.length, 3);
+  await page.waitForTimeout(6000);
+  assert.deepEqual(await shown(), before);
   await page.context().close();
   const still = await open("/skills", { scripts: false });
   assert.match(await still.locator("main").innerText(), /Plan the handover/);
@@ -730,7 +737,7 @@ test("With less movement asked for, or no JavaScript, every path shows at once a
 test("Skills shows its evidence, its limits and only the certifications that can be taken", async () => {
   const page = await open("/skills");
   const text = await page.locator("main").innerText();
-  for (const part of ["Stressed by this month\u2019s signals", "People can miss AI\u2019s mistakes too", "Only for some people", "Check due.", "Evidence: early"]) assert.ok(text.includes(part), part);
+  for (const part of ["Stressed by this month\u2019s signals", "People can miss AI\u2019s mistakes too", "Only for some people", "Last checked", "Evidence: early"]) assert.ok(text.includes(part), part);
   assert.ok(!text.includes("Example Closed Exam"));
   await page.context().close();
 });
@@ -751,15 +758,15 @@ const PARTS = ["The prediction", "Chance over time", "Why it matters", "For and 
 
 test("The radar opens a theme's full story, which fills the window and follows the set order", async () => {
   const page = await radar();
-  await page.locator(".name").first().click();
-  const name = await page.locator(".side h2, .panel h2, aside h2").first().innerText().catch(() => "");
+  await page.locator(".lb").first().click();
+  const name = await page.locator(".thm h2").innerText();
   await page.getByRole("link", { name: "Read the full story" }).click();
   await page.waitForURL(/themes\/TH-/);
-  if (name) assert.equal(await page.locator("h1").innerText(), name);
+  assert.equal(await page.locator("h1").innerText(), name);
   await page.context().close();
   for (const view of [{ width: 1440, height: 820 }, { width: 1366, height: 650 }, { width: 390, height: 760 }]) for (const id of ["TH-0005", "TH-0002"]) {
     const page = await open(`/themes/${id}`, { view });
-    assert.equal(Math.round(await page.locator(".first-view").evaluate((e) => e.getBoundingClientRect().height)), view.height, id);
+    assert.equal(Math.round(await page.locator(".op1").evaluate((e) => e.getBoundingClientRect().height)), view.height, id);
     assert.deepEqual(await page.locator("main h2:visible").allInnerTexts(), PARTS.filter((p) => id === "TH-0005" || p !== "Chance over time"));
     await page.context().close();
   }
@@ -768,12 +775,12 @@ test("The radar opens a theme's full story, which fills the window and follows t
 test("A theme's chance matches its records, and every number and example is complete", async () => {
   const page = await open("/themes/TH-0005");
   await page.getByRole("button", { name: "Skip the opening" }).click();
-  assert.match(await page.locator(".chance").innerText(), /73%[\s\S]*Likely[\s\S]*In use/);
-  assert.equal(await page.locator(".chart .on-laptop g > circle").count(), 3); // October, November and December, and nothing after
+  assert.match(await page.locator(".ch").innerText(), /73%[\s\S]*Likely[\s\S]*In use/);
+  assert.equal(await page.locator("svg.nph g > circle").count(), 3); // October, November and December, and nothing after
   await page.getByText("It is not a forecast.").waitFor();
   assert.match(await page.locator("main").innerText(), /Up \d+ points/);
-  for (const card of await page.locator(".box:has(.bars)").all()) assert.deepEqual(await card.locator("dt").allInnerTexts(), ["Who", "When", "Source", "Weak point"]);
-  for (const card of await page.locator(".examples .box").all()) assert.match(await card.innerText(), /Proof [0-4] of 4: /);
+  for (const card of await page.locator(".cd:has(.brs)").all()) assert.deepEqual(await card.locator("dt").allInnerTexts(), ["Who", "When", "Source", "Weak point"]);
+  for (const card of await page.locator(".cd:has(.pf)").all()) assert.match(await card.innerText(), /Proof [0-4] of 4: /);
   for (const link of await page.locator('main a[href^="http"]').all()) assert.match(await link.innerText(), /\S/);
   await page.getByRole("button", { name: "How we set this" }).click();
   await page.getByText("It is not a statistical margin of error.").waitFor();
@@ -786,7 +793,7 @@ test("A theme with too few signals shows its count, and its stored chance never 
   await page.getByText("Three more independent signals would let us give a first chance.").waitFor();
   await page.getByText("None recorded yet.").waitFor();
   await page.getByText("No company or competitor or free tool example found yet.").waitFor();
-  assert.ok(!(await page.content()).includes("70%"));
+  assert.ok(!(await page.content()).replace(/left[^\d]{1,8}70%/g, "").includes("70%")); // a shooting star starts 70% across the sky
   assert.ok(!/"percent":\s*70|\\"percent\\":70/.test(await page.content()));
   await page.getByRole("button", { name: "Skip the opening" }).click();
   await page.getByRole("button", { name: "Why no chance yet?" }).click();
@@ -808,7 +815,7 @@ test("A theme's page has no accessibility faults, on both sizes, with or without
 
 test("A theme's page works without JavaScript, and an unknown theme is not found", async () => {
   const page = await open("/themes/TH-0005", { scripts: false });
-  assert.equal(await page.locator(".chance").evaluate((e) => getComputedStyle(e).opacity), "1");
+  assert.equal(await page.locator(".ch").evaluate((e) => getComputedStyle(e).opacity), "1");
   await page.context().close();
   const context = await browser.newContext({ extraHTTPHeaders: { cookie } });
   for (const [site, id] of [["sample", "TH-9999"], ["empty", "TH-0001"]] as const) assert.equal((await context.request.get(`http://localhost:${PORTS[site]}/themes/${id}`)).status(), 404);

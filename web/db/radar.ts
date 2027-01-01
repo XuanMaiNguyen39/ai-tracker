@@ -51,3 +51,15 @@ export async function addPageTexts(db: Db, month: string, run: string, themes: M
   for (const m of milestones) await add(db, "milestone", { theme_id: idOf(m.theme), month: m.month, date_words: m.words ?? null, name: m.name, state: m.state, question: m.question ?? null, what: m.what, maker: m.maker ?? null, rank: m.rank ?? 1 });
   for (const t of takeaways) await add(db, "takeaway", { issue_id: month, run_id: run, theme_id: idOf(t.theme), reader: t.reader, sentence: t.sentence, action: t.action, figure: t.figure, figure_meaning: t.meaning, source_line: t.source });
 }
+
+export type NewMove = { side: "services" | "crm"; company: string; what: string; why: string; publisher: string; date: string; url: string };
+
+/** What consulting and CRM firms changed. One that is there already stays as it is, so this can run again. */
+export async function addMoves(db: Db, moves: NewMove[]): Promise<number> {
+  let added = 0;
+  for (const [n, m] of moves.entries()) {
+    const { rows } = await db.query("insert into tracker.market_move (side, company, what, why, publisher, date_words, url, rank) values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (url) do nothing returning id", [m.side, m.company, m.what, m.why, m.publisher, m.date, m.url, n + 1]);
+    added += rows.length;
+  }
+  return added;
+}

@@ -18,7 +18,7 @@ export type ThemePage = {
   human: { name: string; step: string } | null; technical: { name: string; step: string } | null;
 };
 
-export const PROOF = ["an opinion", "the maker’s own claim", "a survey, or its own estimate", "a measured result", "an independent study"];
+export const PROOF = ["an opinion", "a seller’s claim", "a survey, or its own estimate", "a measured result", "an independent study"];
 export const KIND = { company: "Company", competitor: "Competitor", free: "Free to build on" } as const;
 /** The last day of a month given by its first. */
 export const endOf = (month: string) => { const d = new Date(`${month}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1, 0); return d.toISOString().slice(0, 10); };
@@ -36,8 +36,8 @@ export function chart(points: Point[], ends: string, shape: { left: number; righ
   return { dots: points.map((p) => ({ ...p, x: x(p.on), y: y(p.percent), high_y: y(p.high), low_y: y(p.low) })), end: { x: shape.right, y: y(points.at(-1)!.percent) }, y };
 }
 
-/** Bars share one scale, and the longest leaves room for its number. Percentages are drawn against their own highest value. */
-export const longest = (m: Measure) => Math.max(...m.readings.map((r) => r.value), m.line ?? 0) || 1;
+/** The number that a full bar stands for. Small shares are all drawn against 45, so bars on one page compare. Others leave a fifth of the room free. */
+export const longest = (m: Measure) => { const top = Math.max(...m.readings.map((r) => r.value), m.line ?? 0); return m.unit === "%" && top <= 45 ? 45 : top * 1.2 || 1; };
 export const shown = (value: number, unit: string) => (unit === "number" ? `${value}` : unit.startsWith("$") ? `$${value}${unit.slice(1)}` : `${value}${unit}`);
 
 /** The average error of the answered questions: 0 is perfect, and always guessing 50% gives 0.25. */

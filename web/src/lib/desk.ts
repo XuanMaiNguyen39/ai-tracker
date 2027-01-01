@@ -52,7 +52,7 @@ export const getDesk = () => orNull(async (query): Promise<Desk> => {
 const rank = (s: DeskSignal) => (s.held_back ? -1 : s.level ? LEVELS.indexOf(s.level) : LEVELS.length);
 
 export const isRead = (r: Reading) => r.draft === false && !r.skipped;
-export const stateOf = (r: Reading) => (r.draft === null ? "" : r.draft ? "Draft" : r.skipped ? "Skipped" : r.nothing_new ? "Nothing new" : "Saved");
+export const stateOf = (r: Reading) => (r.draft === null ? "" : r.draft ? "Draft" : r.skipped ? "Skipped" : r.nothing_new ? "Nothing new" : "Read");
 /** A theme is on the Chances tab when a signal of this month touched it. */
 export const movedThemes = (chances: Chance[]) => chances.filter((c) => c.signals?.some((s) => s.applied !== null || s.taken_out));
 

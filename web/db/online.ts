@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { connect } from "./connect.ts";
 import { migrate, type Db } from "./migrate.ts";
 import { syncRegister } from "../collector/register.ts";
+import { addMoves, type NewMove } from "./radar.ts";
 import { addRadar, loadTrial, type TrialRadar, type TrialSet } from "./trial.ts";
 
 /** Splits Neon's address into the one for setting up and the one the website will use. */
@@ -62,6 +63,17 @@ export async function update(db: Db, set: TrialSet & { radar: TrialRadar }, agai
   }
 }
 
+/** Brings the tables up to date and adds market moves. Nothing else is touched. */
+export async function addNewMoves(db: Db, moves: NewMove[]): Promise<{ applied: string[]; added: number }> {
+  const applied = await migrate(db);
+  await db.exec("grant owner to current_user");
+  try {
+    return { applied, added: await addMoves(db, moves) };
+  } finally {
+    await db.exec("revoke owner from current_user");
+  }
+}
+
 async function askHidden(question: string): Promise<string> {
   if (!process.stdin.isTTY) throw new Error("Run this yourself in a Terminal window, so the address stays with you.");
   process.stdout.write(question);
@@ -88,6 +100,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === "u
       const [trial, radar, ratings, ideas, skills, pages] = ["trial", "radar", "ratings", "ideas", "skills", "themes"].map(cleared);
       const { applied, rejected } = await update(db, { trial, radar, ratings, ideas, skills, pages }, ["support"], "This publisher allows exact quotes only");
       console.log(`Done. ${applied.length} database steps applied, and ${rejected} older records hidden`);
+    } finally {
+      await close();
+    }
+  } catch (error) {
+    console.error(`Stopped: ${(error as Error).message}`);
+    process.exitCode = 1;
+  }
+} else if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === "moves") {
+  // npm run db:online -- moves: runs the database steps that are new, then adds the market moves that are not there yet
+  try {
+    if (!process.env.DATABASE_URL) throw new Error("No database address is set");
+    const { db, close } = await connect(addresses(process.env.DATABASE_URL, "unused").setup);
+    try {
+      const { applied, added } = await addNewMoves(db, cleared("moves"));
+      console.log(`Done. ${applied.length} database steps applied, and ${added} market moves added`);
     } finally {
       await close();
     }
