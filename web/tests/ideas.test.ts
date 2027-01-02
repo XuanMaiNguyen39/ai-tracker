@@ -6,7 +6,7 @@ import type { NewIdeas, WayForward } from "../db/ideas.ts";
 import { migrate } from "../db/migrate.ts";
 import { loadSample, sampleOptions } from "../db/sample.ts";
 import { corrected, moreIdeas, newOptions } from "../pipeline/month.ts";
-import { affectedLine, briefText, byProof, CHOICES, filled, rankIdeas, summary, timingOf, withPlace, worstLine } from "../src/lib/ideas.ts";
+import { standingOf, entries, timeBox, rate, move, keptOwn, keepOwn, byValue, affectedLine, briefText, byProof, CHOICES, filled, rankIdeas, summary, timingOf, withPlace, worstLine, type IdeaOption, type Own } from "../src/lib/ideas.ts";
 
 const idea = (name: string, points: number | null, count = 1, more = {}) => ({ name, outcome: "kept" as const, effort: "under_a_week" as const, timing: "this_year" as const, example_points: points, example_count: count, ...more });
 
@@ -28,8 +28,8 @@ test("Choices use the visitor's own place, and the summary leaves out what was n
   assert.equal(filled("A plain guide for [industry] in [place]", { industry: "Health", place: "Fiji" }), "A plain guide for health in Fiji");
   assert.equal(affectedLine("New staff", "Do it faster"), "Help new staff do it faster");
   assert.equal(worstLine("A rule is broken", "A second check by a person"), "A second check by a person, in case a rule is broken");
-  assert.equal(summary({}), "");
-  assert.equal(summary({ affected: "Help students", drops: { affected: "it would be guesswork" }, pick: "affected" }), "Who is affected: Help students (dropped: it would be guesswork)");
+  assert.equal(summary({}, []), "");
+  assert.equal(summary({ kind: "Who loses if", ask: "the rules change halfway?", affected: "Help students" }, []), "Question: Who loses if the rules change halfway?\n\nWho is affected: Help students");
 });
 
 test("A new place goes into a line that came from a choice, never into one the visitor typed", () => {
@@ -39,10 +39,40 @@ test("A new place goes into a line that came from a choice, never into one the v
   assert.equal(withPlace({ ...own, closer: "Only for New Zealand farms" }, { place: "Australia" }).closer, "Only for New Zealand farms");
 });
 
-test("Who did it, what changed and the link are kept only when someone has done it", () => {
-  const own = { whoDid: "Acme", changed: "Calls fell", link: "https://example.com/a" };
-  assert.match(summary({ ...own, proof: CHOICES.proof[0] }), /Acme\. Calls fell\. https:\/\/example\.com\/a/);
-  assert.doesNotMatch(summary({ ...own, proof: CHOICES.proof[3] }), /Acme/);
+test("The visitor's own ideas and ours start unrated, and are listed by the value the visitor gives", () => {
+  const ours = { id: 7, name: "Ours", says: "What ours does.", effort: "several_weeks", timing: "soon", points: 65 } as IdeaOption;
+  let own: Own = { lasts: "How to choose one", extra: [{ id: 1, name: "Typed" }] };
+  assert.deepEqual(entries(own, [ours]).map((e) => e.name), ["How to choose one", "Typed", "Ours"]);
+  assert.deepEqual(keptOwn(own, [ours]), []);
+  for (const e of entries(own, [ours])) own = keepOwn(own, e.key, true);
+  assert.doesNotMatch(summary(own, [ours]), /65|Several weeks|Value/, "our view is never an answer");
+  own = rate(rate(own, "extra-1", { value: "Low" }), "option-7", { value: "High", effort: CHOICES.effort[1], timing: CHOICES.timing[0], why_time: "A law starts" });
+  const order = () => byValue(own, keptOwn(own, [ours])).map((e) => e.name);
+  assert.deepEqual(order(), ["Ours", "Typed", "How to choose one"]);
+  assert.match(summary(own, [ours]), /^IDEA 1: Ours\nWhat ours does\.\nWork: Several weeks\nTiming: Within 3 months\nTight: The news may move on before it is ready\.\nWhy this time: A law starts\nValue: High\n\nIDEA 2: Typed\nValue: Low\n\nIDEA 3: How to choose one$/);
+  own = { ...own, first: "extra-1" };
+  assert.deepEqual(order(), ["Typed", "Ours", "How to choose one"]);
+  own = keepOwn(own, "extra-1", false);
+  assert.equal(own.first, undefined);
+  assert.deepEqual(order(), ["Ours", "How to choose one"]);
+  assert.equal(keptOwn(own, []).length, 1, "an idea let go in the walkthrough leaves the list");
+});
+
+test("The time box needs both answers, and every pair of answers has one", () => {
+  assert.equal(timeBox({ effort: CHOICES.effort[0] }), null);
+  assert.deepEqual(CHOICES.timing.flatMap((timing) => CHOICES.effort.map((effort) => timeBox({ effort, timing })!.name)), ["Quick win", "Tight", "Head start", "Worth planning", "Strong time power", "Room to do it well"]);
+});
+
+test("Next goes through the kept ideas one by one, then opens the next part", () => {
+  let own: Own = { affected: "A", lasts: "B" };
+  assert.deepEqual(move(own, 0, 1, []), { part: 1 });
+  assert.equal(move(own, 0, -1, []), null);
+  assert.deepEqual(move(own, 4, 1, []), { part: 5 }, "nothing kept");
+  own = keepOwn(keepOwn(own, "affected", true), "lasts", true);
+  assert.deepEqual(move(own, 4, 1, []), { part: 4, now: "lasts" });
+  assert.deepEqual(move({ ...own, now: "lasts" }, 4, 1, []), { part: 5 });
+  assert.deepEqual(move({ ...own, now: "lasts" }, 4, -1, []), { part: 4, now: "affected" });
+  assert.equal(move({ ...own, now: "lasts" }, 6, 1, []), null);
 });
 
 test("New signals join a month's ideas: one steps aside, a stored idea gains proof, and everything is ranked again", async () => {
@@ -151,4 +181,12 @@ test("A visitor's ideas run from the strongest proof, and a copied brief keeps e
     how: ["Start small."], areas: [{ name: "Area", what: "Look." }], tools: [{ name: "Tool", what: "Free.", link: "https://example.com/t" }], search_words: ["one", "two"], start_here: "Ask.", discuss: ["Who?"],
   } });
   for (const line of ["Idea\nWhat it does.", "- 12% less waiting", "- A firm: It worked. (Told by the seller) https://example.com/r", "What this does not prove: It was small.\n", "- Tool: Free. https://example.com/t", "Words to search: one, two", "- Who?"]) assert.ok(text.includes(line), line);
+});
+
+test("The line on a best idea comes from the visitor's own list", () => {
+  const list = [{ name: "A", points: 65 }, { name: "B", points: 56 }, { name: "C", points: 56 }, { name: "D", points: null }];
+  assert.deepEqual(list.map((_, n) => standingOf(list, n)), ["First of yours, 9 points ahead of B.", "9 points behind A.", "Level with B.", null]);
+  assert.equal(standingOf([list[1]!, list[3]!], 0), "First of yours. It is the only one with a score.");
+  assert.equal(standingOf([list[1]!, list[2]!], 0), "First of yours, level with C.");
+  assert.equal(standingOf([list[0]!], 0), null);
 });

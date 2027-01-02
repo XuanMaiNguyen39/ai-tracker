@@ -13,6 +13,8 @@ export type Corrections = {
   warnings?: { idea: string; now: { who: string; found: string; instead: string; link: string; news?: string } }[];
   /** The study an idea rests on, by the idea's name: what we saw, and the example beside its first step. Its rank and points stay. */
   studies?: { idea: string; saw: string; link: string; note: string; example: { who: string; found: string; limits: string; link: string } }[];
+  /** Signals of the Ideas page that were marked as samples, and rest on real evidence. */
+  real?: string[];
   examples?: { theme: string; name: string; why: string; what: string; source: [name: string, date: string, url: string] }[];
 };
 
@@ -55,6 +57,10 @@ export async function correct(db: Db, month: string, run: string, today: string,
     await one(idea, "select id from idea_path where issue_id = $1 and name = $2", [month, idea]);
     await db.query("update idea_path set saw = $3, saw_link = $4, example_note = $5 where issue_id = $1 and name = $2", [month, idea, saw, link, note]);
     await again(idea, { similar_example: example });
+  }
+  for (const item of c.real ?? []) {
+    await one(item, "select item_id from idea_signal where issue_id = $1 and item_id = $2 and sample and exists (select from pilot.evidence where item_id = $2 and url is not null)", [month, item]);
+    await db.query("update idea_signal set sample = false where issue_id = $1 and item_id = $2", [month, item]);
   }
   for (const { theme, name, why, what, source: [source_name, source_date, source_url] } of c.examples ?? []) {
     const { id, sort_order, ...old } = await one(name, "select * from pilot.theme_examples where theme_id = $1 and name = $2", [theme, name]);

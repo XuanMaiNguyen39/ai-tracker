@@ -873,6 +873,7 @@ test("The visitor chooses: nothing is chosen in advance, and each step shows onl
   assert.ok(await next.isDisabled());
   await page.getByText("Choose at least one idea to go on.").waitFor();
   for (const n of [4, 5, 6]) { await step(n); await page.getByText("You have no ideas yet.").waitFor(); }
+  assert.equal(await page.getByText("Choose an idea to open its brief.").count(), 0);
   await page.getByRole("button", { name: "Go back and choose some" }).click();
   // By keyboard, and a second press lets an idea go.
   await page.getByRole("button", { name: /^Local buying guide/ }).focus();
@@ -923,30 +924,58 @@ test("Choosing an idea opens its brief, and both ways back keep the visitor's ch
   await page.context().close();
 });
 
-test("A visitor can finish their own idea without typing, copy it, and nothing is sent or saved", async () => {
-  const page = await open("/ideas?step=7");
+test("A visitor can walk their own ideas and ours to the end, copy them, and nothing is sent or saved", async () => {
+  const page = await open("/ideas?step=3");
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   const sent: string[] = [];
   page.on("request", (r) => { if (r.method() !== "GET") sent.push(r.url()); });
   const press = (name: string) => page.locator(".sb").getByRole("button", { name, exact: true }).click();
-  const next = () => page.getByRole("button", { name: /^Next: / }).click();
+  const on = (name: string) => page.locator(".sb").getByRole("button", { name, exact: true }).getAttribute("aria-pressed");
+  const next = (name: string) => page.locator(".bk").getByRole("button", { name, exact: true }).click();
+  const panel = () => page.getByLabel("Your ideas so far").inputValue();
+  await keep(page, "Newcomers first");
+  await page.getByRole("button", { name: /^Step 5/ }).click(); await keep(page, "Newcomers first");
+  await page.getByRole("button", { name: /^Step 7/ }).click();
   await page.getByLabel("Search the signals").fill("claims");
   await page.locator(".sgl button").first().click();
-  await press("Who loses if"); await press("nobody checks the results?"); await next();
-  await press("New Zealand"); await press("Finance"); await next();
-  await press("Small firms"); await press("Check it is right"); await press("A plain guide for finance in New Zealand"); await next();
-  await page.getByLabel(/A plain guide/).selectOption({ label: "Drop it: it would be guesswork" }); await next();
-  await press("Help small firms check it is right"); await press("Track");
-  await page.locator(".sb").getByRole("button", { name: "Dashboard Good fit" }).click(); await next();
-  await press("Several weeks"); await press("Within 3 months");
-  await page.getByText("This one may arrive too late.").waitFor(); await next();
-  await press("Nobody yet that I found"); await press("Ask one firm if it would pay");
-  await press("Copy my idea");
+  await press("Who loses if"); await press("nobody checks the results?"); await next("Next: Place");
+  await press("New Zealand"); await page.getByLabel("Your industry: your answer").fill("Farming"); assert.equal(await on("Farming"), "true"); await next("Next: Four ways");
+  await press("Small firms"); await press("Check it is right"); await press("A plain guide for farming in New Zealand"); await next("Next: Choose");
+  assert.equal(await page.locator(".crd .opt").count(), 3);
+  assert.equal(await page.locator('.crd [aria-pressed="true"]').count(), 0, "nothing is ticked in advance");
+  await next("Next: Shape"); await page.getByText("You have not kept any ideas yet.").waitFor(); await press("Go to “Choose”");
+  await press("Add"); await page.getByText("Write your idea first.").waitFor();
+  const typed = "<b>Mine</b> & yours";
+  await page.getByLabel("Write another idea").fill(typed); await page.keyboard.press("Enter");
+  assert.equal(await page.locator('.crd [aria-pressed="true"]').count(), 1, "a typed idea starts kept");
+  assert.equal(await page.locator(".crd strong").getByText(typed, { exact: true }).count(), 1);
+  await keep(page, "Newcomers first"); await next("Next: Shape");
+  await page.getByRole("heading", { name: typed }).waitFor();
+  await press("Track"); await press("Dashboard Good fit"); await next("Next idea");
+  await page.getByRole("heading", { name: "Newcomers first" }).waitFor();
+  assert.equal(await page.locator('.fg [aria-pressed="true"]').count(), 0, "ours starts unanswered");
+  await page.getByLabel("The form: your answer").fill("A short film"); await next("Next: Time");
+  await press("Several weeks"); await press("Within 3 months"); await page.locator(".bx7").getByText("Tight").waitFor(); await next("Next idea");
+  await page.getByText(/^For information, our view: .+ You decide\.$/).waitFor();
+  assert.equal(await page.locator('.fg [aria-pressed="true"]').count(), 0);
+  await next("Next: Proof");
+  await press("Low"); await next("Next idea"); await press("High");
+  assert.match(await panel(), /IDEA 1: Newcomers first[^]+IDEA 2: <b>Mine/);
+  await press("High"); assert.equal(await on("High"), "false"); await press("High");
+  await press(typed); await press("Start with this idea");
+  assert.equal(await page.locator(".bk .bt").count(), 1);
+  await press("Copy my ideas");
   await page.getByRole("button", { name: "Copied" }).waitFor();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  for (const line of ["Idea: Help small firms check it is right", "Question: Who loses if nobody checks the results?", "(dropped: it would be guesswork)", "Form: Dashboard", "Check: this may arrive too late.", "First test: Ask one firm if it would pay"]) assert.ok(copied.includes(line), line);
+  for (const line of ["Question: Who loses if nobody checks the results?", "Industry: Farming", `IDEA 1 (start with this): ${typed}`, "Form: Dashboard", "Tight: The news may move on before it is ready.", "IDEA 2: Newcomers first", "Form: A short film", "Value: High"]) assert.ok(copied.includes(line), line);
+  // Letting an idea go in the walkthrough lets it go here too, and its tick does not come back by itself.
+  await page.getByRole("button", { name: /^Step 5/ }).click(); await keep(page, "Newcomers first"); await keep(page, "Newcomers first");
+  await page.getByRole("button", { name: /^Step 7/ }).click();
+  assert.doesNotMatch(await panel(), /Newcomers first/);
+  await press("4. Choose"); await press(`Remove this idea: ${typed}`);
+  assert.doesNotMatch(await panel(), /IDEA/);
   assert.deepEqual(sent, []);
-  assert.ok(!(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).includes("small firms"));
+  assert.ok(!(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).includes("Mine"));
   await page.context().close();
 });
 
@@ -962,6 +991,24 @@ test("The Ideas page has no accessibility faults in any step, on both sizes", as
     await page.waitForTimeout(2100);
     const { violations } = await new AxeBuilder({ page }).analyze();
     assert.deepEqual(violations.map((v) => `step ${n}, ${view.width}: ${v.id}: ${v.nodes.map((x) => x.target).join(" ")}`), []);
+    await page.context().close();
+  }
+});
+
+test("Every part of Try your own has no accessibility faults and never scrolls sideways, on both sizes", async () => {
+  for (const view of [SMALL_LAPTOP, PHONE]) {
+    const page = await open("/ideas?step=3", { view });
+    await keep(page, "Newcomers first"); await page.getByRole("button", { name: /^Step 5/ }).click(); await keep(page, "Newcomers first"); await page.getByRole("button", { name: /^Step 7/ }).click();
+    const part = (n: number) => page.locator(".sub button").nth(n).click();
+    await part(3); await page.getByLabel("Write another idea").fill(`Long${"word".repeat(40)}`); await page.keyboard.press("Enter"); await keep(page, "Newcomers first");
+    for (let n = 0; n < 7; n++) {
+      await part(n);
+      if (n === 5) for (const name of ["Under a week", "Later, or no date"]) await page.getByRole("button", { name, exact: true }).click();
+      await page.waitForTimeout(700);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      assert.deepEqual(violations.map((v) => `part ${n + 1}, ${view.width}: ${v.id}: ${v.nodes.map((x) => x.target).join(" ")}`), []);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `part ${n + 1} scrolls sideways at ${view.width}`);
+    }
     await page.context().close();
   }
 });

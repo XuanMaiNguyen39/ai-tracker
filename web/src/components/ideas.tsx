@@ -1,7 +1,7 @@
 "use client";
 // The Ideas page: the opening, the seven steps, and the brief of an idea. The visitor does the choosing; we only give information.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ANGLE_WORDS, ANGLES, DOES, EFFORT, TIMING, WORTH, byProof, lower, type Choice, type Does, type Effort, type IdeaOption, type IdeaSignal, type Own, type Timing } from "../lib/ideas.ts";
+import { ANGLE_WORDS, ANGLES, DOES, EFFORT, TIMING, WORTH, byProof, keepOwn, lower, move, optionKey, standingOf, type Choice, type Does, type Effort, type IdeaOption, type IdeaSignal, type Own, type Timing } from "../lib/ideas.ts";
 import type { Kind } from "../lib/rating.ts";
 import { count } from "../lib/words.ts";
 import { IdeaBrief } from "./idea-brief.tsx";
@@ -10,7 +10,7 @@ import { OwnIdea, PARTS } from "./own-idea.tsx";
 
 type Props = { sample: boolean; signals: IdeaSignal[]; choices: Choice[]; themes: string[]; header: ReactNode; sky: ReactNode; clouds: ReactNode; /** The tangled lines of news. */ tangle: ReactNode; /** From the address, so each step can be linked to. */ step: number };
 export const STEPS = [["Signal", "Start with a signal", "Pick a change worth asking about"], ["Four ways", "Look four ways", "One change can lead to many ideas"], ["Choose", "Choose what to keep", "Pick the ideas you like. The rest drop away."], ["Shape", "Shape it", "Decide what it does and its form"],
-  ["Time", "Check the time", "How long it takes, and how soon it matters"], ["Your ideas", "Your best ideas", "The ones you kept, strongest proof first"], ["Your own", "Try your own", "Use the same steps on your own idea"]] as const;
+  ["Time", "Check the time", "How long it takes, and how soon it matters"], ["Your ideas", "Your best ideas", "The ones you kept, strongest proof first"], ["Your own", "Try your own", "Walk the same steps, and write your own at each one"]] as const;
 const HINT = ["Click any signal to follow it.", "Click a way of looking, or switch to another signal.", "", "", "", "Choose an idea to open its brief.", ""];
 const KIND: Record<Kind, string> = { opportunity: "Opportunity", risk: "Risk", rule: "Rule" };
 const TAG = { recommended: "We recommend", customer: "Customer transformation" };
@@ -21,7 +21,7 @@ const mark = (x: IdeaSignal) => (x.kind === "rule" ? "l2" : x.kind === "risk" ? 
 /** A button that stays down while it is the chosen one. */
 export const on = (yes: boolean) => ({ className: yes ? "on" : "", "aria-pressed": yes });
 /** A button that keeps an idea, or lets it go again. The same in every step. */
-const Keep = ({ yes, press, children }: { yes: boolean; press: () => void; children: ReactNode }) => <button type="button" {...on(yes)} onClick={press}><i className="tck" aria-hidden="true">{yes && "✓"}</i>{children}</button>;
+export const Keep = ({ yes, press, children }: { yes: boolean; press: () => void; children: ReactNode }) => <button type="button" {...on(yes)} onClick={press}><i className="tck" aria-hidden="true">{yes && "✓"}</i>{children}</button>;
 const More = ({ title, children }: { title: string; children: ReactNode }) => <details className="xp ov"><summary>{title}</summary><p>{children}</p></details>;
 const Out = ({ to, children, as, style }: { to: string; children: ReactNode; as?: string; style?: CSSProperties }) => <a href={to} rel="noreferrer" className={as} style={style}>{children}</a>;
 
@@ -44,14 +44,17 @@ export function Ideas({ sample, signals, choices, themes, header, sky, clouds, t
     if (!moved.current) return;
     if (step && steps.current && steps.current.getBoundingClientRect().top < 0) steps.current.scrollIntoView({ block: "start" });
     heading.current?.focus({ preventScroll: true });
-  }, [step, part]);
+  }, [step, part, own.now]);
   /** A brief takes the whole page, so the browser's own Back button closes it too, and the choices stay. */
   const openBrief = (id: number) => { last.current = id; history.pushState(null, "", "/ideas?step=6"); setOpen(id); scrollTo(0, 0); };
   useEffect(() => { const closed = () => setOpen(null); addEventListener("popstate", closed); return () => removeEventListener("popstate", closed); }, []);
   useEffect(() => { if (open === null && last.current !== null) document.getElementById(`o${last.current}`)?.focus(); }, [open]);
 
   const swap = (list: number[], id: number) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
-  const pick = (id: number) => { setPicked(swap(picked, id)); setTimed(timed.filter((x) => x !== id)); };
+  /** An idea let go in the walkthrough also loses its tick in "Try your own". */
+  const letGo = (ids: number[]) => setOwn((was) => ids.filter((id) => was.rated?.[optionKey(id)]?.keep).reduce((o, id) => keepOwn(o, optionKey(id), false), was));
+  const time = (id: number) => { setTimed(swap(timed, id)); if (timed.includes(id)) letGo([id]); };
+  const pick = (id: number) => { letGo([id]); setPicked(swap(picked, id)); setTimed(timed.filter((x) => x !== id)); };
   const mine = all.filter((i) => picked.includes(i.id)), kept = byProof(mine.filter((i) => timed.includes(i.id)));
   const signalOf = (i: IdeaOption) => signals.find((s) => s.id === i.item_id)!;
   const s = signals[at.signal]!, idea = s.ideas[at.angle]!;
@@ -62,9 +65,12 @@ export function Ideas({ sample, signals, choices, themes, header, sky, clouds, t
   const none = <div className="non"><p>You have no ideas yet.</p><button type="button" className="b2" onClick={() => go(mine.length ? 5 : 3)}>{mine.length ? "Go back to Check the time" : "Go back and choose some"}</button></div>;
   const y = 44 + 100 * at.angle;
 
-  const back = () => { if (step === 7 && part) { moved.current = true; setPart(part - 1); } else go(step - 1); };
-  const next = () => { if (step === 7) { moved.current = true; setPart(part + 1); } else go(step + 1); };
-  const nextName = step === 7 ? PARTS[part + 1] : STEPS[step]?.[1];
+  /** "Try your own" has parts of its own, and from Shape on it goes through the visitor's ideas one by one. */
+  const show = (n: number, now?: string) => { moved.current = true; setPart(n); setOwn({ ...own, now }); };
+  const on7 = step === 7 ? move(own, part, 1, kept) : null, back7 = step === 7 ? move(own, part, -1, kept) : null;
+  const back = () => (back7 ? show(back7.part, back7.now) : go(step - 1));
+  const next = () => (on7 ? show(on7.part, on7.now) : go(step + 1));
+  const nextName = step === 7 ? on7 && (on7.now ? "Next idea" : `Next: ${PARTS[on7.part]}`) : `Next: ${step === 1 ? "Look at it four ways" : STEPS[step]?.[1]}`;
 
   const brief = all.find((i) => i.id === open);
   if (brief) return <IdeaBrief key={brief.id} idea={brief} signal={signalOf(brief).name} header={header} close={() => history.back()} />;
@@ -121,7 +127,7 @@ export function Ideas({ sample, signals, choices, themes, header, sky, clouds, t
               </>}
 
               {step === 3 && <>{head(3)}
-                <div className="cnt"><span><b>{mine.length}</b>of {all.length} chosen</span>{mine.length > 0 && <button type="button" className="clr" onClick={() => { setPicked([]); setTimed([]); heading.current?.focus({ preventScroll: true }); }}>Clear</button>}</div>
+                <div className="cnt"><span><b>{mine.length}</b>of {all.length} chosen</span>{mine.length > 0 && <button type="button" className="clr" onClick={() => { letGo(picked); setPicked([]); setTimed([]); heading.current?.focus({ preventScroll: true }); }}>Clear</button>}</div>
                 <div className="opts">{signals.map((x) => (
                   <div key={x.id} role="group" aria-labelledby={`s${x.id}`}><h3 id={`s${x.id}`}>{x.name}</h3>{x.options.map((i) => (
                     <div key={i.id} className={`opt${picked.includes(i.id) ? " kp" : ""}`}>
@@ -150,7 +156,7 @@ export function Ideas({ sample, signals, choices, themes, header, sky, clouds, t
                       <div key={t} className="rh"><h3>{TIMING[t].name}</h3><p className="mu">{TIMING[t].what}</p></div>,
                       ...(Object.keys(EFFORT) as Effort[]).map((e) => (
                         <div key={t + e} className="x" data-e={EFFORT[e].name}><h4>{WORTH[t][e].name}</h4><p>{WORTH[t][e].says}</p>
-                          <div className="chs">{mine.filter((i) => i.effort === e && i.timing === t).map((i) => <Keep key={i.id} yes={timed.includes(i.id)} press={() => setTimed(swap(timed, i.id))}>{i.name}</Keep>)}</div></div>
+                          <div className="chs">{mine.filter((i) => i.effort === e && i.timing === t).map((i) => <Keep key={i.id} yes={timed.includes(i.id)} press={() => time(i.id)}>{i.name}</Keep>)}</div></div>
                       )),
                     ])}
                   </div>
@@ -162,19 +168,19 @@ export function Ideas({ sample, signals, choices, themes, header, sky, clouds, t
                   <div key={i.id} className="ln6">
                     {[["Signal", signalOf(i).name], ["Shape", i.does ? `${DOES[i.does].name}, as a ${i.form}` : "Not worked out yet"], ["Time", WORTH[i.timing][i.effort].name]].map(([label, words]) => <div key={label} className="s6"><small>{label}</small>{words}</div>)}
                     <div className="f6"><div>{n === 0 && i.points && <p className="tp6">Strongest proof</p>}<h3>{i.name}</h3></div><p className="sc6">{i.points}<small>{i.points ? "value score, out of 100" : i.tag === "recommended" ? "No score" : "Score not checked yet"}</small></p>
-                      <p>{i.example ?? (i.tag === "recommended" ? NONE_YET : i.says)}{i.standing && <strong className="st6">{i.standing}</strong>}</p><button type="button" className="bt" id={`o${i.id}`} aria-label={`Choose this idea: ${i.name}`} onClick={() => openBrief(i.id)}>Choose this idea</button></div>
+                      <p>{i.example ?? (i.tag === "recommended" ? NONE_YET : i.says)}{standingOf(kept, n) && <strong className="st6">{standingOf(kept, n)}</strong>}</p><button type="button" className="bt" id={`o${i.id}`} aria-label={`Choose this idea: ${i.name}`} onClick={() => openBrief(i.id)}>Choose this idea</button></div>
                   </div>
                 ))}</div> : none}
               </>}
 
-              {step === 7 && <>{head(7, <More title="How does it work?">Tap a choice or write your own. No AI is used, and nothing you type is saved.</More>)}<OwnIdea {...{ part, setPart, own, setOwn, choices, themes }} /></>}
+              {step === 7 && <>{head(7, <More title="How does it work?">Tap a choice or write your own. No AI is used, and nothing you type is saved.</More>)}<OwnIdea {...{ part, show, own, setOwn, choices, themes }} brought={kept} toIdeas={() => go(3)} /></>}
             </div>
-            <div className="bk"><button type="button" className="b2" onClick={back}>Back</button><span className={stuck ? "mu why" : "mu"}>{stuck ? "Choose at least one idea to go on." : HINT[step - 1]}</span>{nextName && <button type="button" className="bt" disabled={stuck} onClick={next}>Next: {step === 1 ? "Look at it four ways" : nextName}</button>}</div>
+            <div className="bk"><button type="button" className="b2" onClick={back}>Back</button><span className={stuck ? "mu why" : "mu"}>{stuck ? "Choose at least one idea to go on." : step === 6 && !kept.length ? "" : HINT[step - 1]}</span>{nextName && <button type="button" className="bt" disabled={stuck} onClick={next}>{nextName}</button>}</div>
           </>}
         </div>
       </section>
       {clouds}
-      {sample && <div className="w"><p className="sm mu" style={{ paddingBottom: 18 }}><span className="smp">Sample</span> The ideas and scores are examples. The first monthly update replaces them.</p></div>}
+      <div className="w"><p className="sm mu" style={{ paddingBottom: 18 }}>{sample ? <><span className="smp">Sample</span> The ideas and scores are examples. The first monthly update replaces them.</> : "The scores are our judgement, and some times are estimates."}</p></div>
     </>
   );
 }

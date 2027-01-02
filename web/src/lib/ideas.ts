@@ -72,6 +72,16 @@ export const rankIdeas = <T extends Ranked>(ideas: T[]): T[] =>
 /** The visitor's own ideas, strongest proof first. Ideas without a score follow in the page's order. */
 export const byProof = <T extends Pick<IdeaOption, "points">>(ideas: T[]): T[] => [...ideas].sort((a, b) => (b.points ?? 0) - (a.points ?? 0));
 
+/** Why an idea stands where it does among the ones the visitor kept. Only scored ideas have a place. */
+export function standingOf(kept: Pick<IdeaOption, "name" | "points">[], n: number): string | null {
+  const own = kept[n]!.points, scored = kept.filter((i) => i.points);
+  if (!own || kept.length < 2) return null;
+  if (scored.length < 2) return "First of yours. It is the only one with a score.";
+  const above = kept[n - 1], gap = above ? above.points! - own : own - scored[1]!.points!, points = `${gap} ${gap === 1 ? "point" : "points"}`;
+  if (above) return gap ? `${points} behind ${above.name}.` : `Level with ${above.name}.`;
+  return gap ? `First of yours, ${points} ahead of ${scored[1]!.name}.` : `First of yours, level with ${scored[1]!.name}.`;
+}
+
 /** A brief as plain text, for the copy button. */
 export function briefText({ name, says, brief: b }: { name: string; says: string; brief: Brief }): string {
   const part = (title: string, lines: string[]) => `${title}:\n${lines.map((l) => `- ${l}`).join("\n")}`;
@@ -101,21 +111,28 @@ export const CHOICES = {
   effort: ["Under a week", "Several weeks"],
   timing: ["Within 3 months", "In 3 to 12 months", "Later, or no date"],
   proof: ["An independent study measured it", "A named company measured it", "A seller claims it", "Nobody yet that I found", "I have not looked"],
+  value: ["High", "Medium", "Low"],
   test: ["Show a one-page sketch to three people", "Do it by hand for one person", "Try it on five old examples", "Ask one firm if it would pay"],
 } as const;
 export const HINTS = {
   signal: "Start with one marked Act now or Look closer, or one about work you know.", kind: "“What if” finds new things to build. “Who loses” finds people who need help.",
   ask0: "Pick the one that surprises you most.", ask1: "Think of one real person, not a group.", place: "Choose the place whose rules and people you know best.", industry: "Choose the one where you could ask someone a question this week.",
   affected: "Ask who gets stuck first, and what they do today instead.", best_worst: "Name the worst likely result, then the cheapest way to avoid it.", closer: "Ask what is different in [place]: the rules, the size of firms, or the cost.", lasts: "Ask what people will still search for next year.",
-  drop: "Search for your idea with the words “free template” or “open source”. Then open the signal and read what goes against it.", pick: "Pick the one where you can name a person who would use it this week.",
+  choose: "Search for your idea with the words “free template” or “open source”. Keep the ones where you can name a person who would use it this week.",
   does: "People are confused: explain. It keeps changing: track. It is slow and repeated: automate. It is unfair or risky: challenge.", form: "Explain: booklet, workshop or small website. Track: dashboard. Automate: prototype. Challenge: pitch deck or small website.",
+  value: "High: it clearly saves money, earns money or helps customers. Medium: it helps some people, some of the time. Low: nice to have.",
   effort: "Choose several weeks if you need anyone else’s data, permission or live systems.", timing: "Look for a date in the signal, such as a law starting or the next survey.", proof: "Open the signal’s evidence first. “Nobody yet” is an honest answer.", test: "Choose the one you could finish this week.",
 };
 /** The forms that suit each kind of idea. */
 export const FITS: Record<string, readonly string[]> = { Explain: ["Booklet", "Workshop", "Small website"], Track: ["Dashboard"], Automate: ["Prototype"], Challenge: ["Pitch deck", "Small website"] };
-export const DROPS = ["a free version exists", "the evidence points against it", "it would be guesswork", "merged with another idea"] as const;
 
-export type Own = Partial<Record<Exclude<keyof typeof CHOICES, "ask0" | "ask1"> | "signal" | "ask" | "affected" | "best_worst" | "whoDid" | "changed" | "link", string>> & { drops?: Partial<Record<Angle, string>>; pick?: Angle };
+/** What the visitor says about one idea. Every idea starts empty, ours included. */
+export type Rated = Partial<Record<"does" | "form" | "effort" | "timing" | "why_time" | "value" | "why_value" | "proof" | "link" | "test", string>> & { keep?: boolean };
+export type Own = Partial<Record<"signal" | "kind" | "ask" | "place" | "industry" | "who" | "help" | "wrong" | "around" | Angle, string>> & {
+  /** Ideas typed in under Choose. */ extra?: { id: number; name: string }[]; rated?: Record<string, Rated>; /** The idea to start with. */ first?: string; /** The idea being worked on. */ now?: string;
+};
+/** One idea the visitor can keep: written in Four ways, typed in, or brought from the walkthrough. */
+export type OwnEntry = { key: string; name: string; note: string; /** Typed in under Choose. */ extra?: number; /** From the walkthrough. */ ours?: IdeaOption };
 export const lower = (s: string) => (s ? s[0]!.toLowerCase() + s.slice(1) : s);
 /** Puts the visitor's own place and industry into a choice. */
 export const filled = (words: string, own: Own) => words.replace("[place]", own.place || "your place").replace("[industry]", own.industry ? lower(own.industry) : "your industry");
@@ -124,30 +141,59 @@ export const worstLine = (wrong = "", around = "") => (around ? around + (wrong 
 /** A new place or industry also goes into any line that came from a choice. A line the visitor typed is left alone. */
 export function withPlace(own: Own, more: Own): Own {
   const next = { ...own, ...more };
-  for (const [key, options] of Object.entries(CHOICES) as [keyof typeof CHOICES, readonly string[]][]) {
-    if (key === "ask0" || key === "ask1" || key in more || !own[key]) continue;
+  for (const [key, options] of [["ask", [...CHOICES.ask0, ...CHOICES.ask1]], ["closer", CHOICES.closer]] as const) {
+    if (key in more || !own[key]) continue;
     const from = options.find((o) => /\[(place|industry)\]/.test(o) && filled(o, own) === own[key]);
     if (from) next[key] = filled(from, next);
   }
   return next;
 }
-export const written = (own: Own) => ANGLES.filter((a) => own[a]?.trim());
-export const keptOwn = (own: Own) => written(own).filter((a) => !own.drops?.[a]);
-export const isLate = (own: Own) => own.effort === "Several weeks" && own.timing === "Within 3 months";
-export const someoneDidIt = (own: Own) => Boolean(own.proof) && !/^(Nobody|I have)/.test(own.proof!);
 
-/** The visitor's idea as plain text, for the copy button. */
-export function summary(own: Own): string {
-  const lines: string[] = [];
-  const add = (label: string, words?: string) => { if (words?.trim()) lines.push(`${label}: ${words.trim()}`); };
-  add("Idea", own.pick && keptOwn(own).includes(own.pick) ? own[own.pick] : "");
-  add("Signal", own.signal);
-  add("Question", own.ask ? `${own.kind || "What if"} ${own.ask}` : "");
-  add("Place", own.place); add("Industry", own.industry);
-  for (const a of written(own)) { const why = own.drops?.[a]; add(ANGLE_WORDS[a].name, own[a] + (why ? ` (${why.startsWith("merged") ? "" : "dropped: "}${why})` : "")); }
-  add("What it does", own.does); add("Form", own.form); add("Effort", own.effort); add("Timing", own.timing);
-  if (isLate(own)) lines.push("Check: this may arrive too late.");
-  add("Proof", [own.proof, ...(someoneDidIt(own) ? [own.whoDid, own.changed, own.link] : [])].filter(Boolean).join(". "));
-  add("First test", own.test);
-  return lines.join("\n\n");
+/** Every idea the visitor could keep: their own first, then the ones they ticked in the walkthrough. */
+export const entries = (own: Own, brought: IdeaOption[]): OwnEntry[] => [
+  ...ANGLES.filter((a) => own[a]?.trim()).map((a) => ({ key: a, name: own[a]!.trim(), note: ANGLE_WORDS[a].name })),
+  ...(own.extra ?? []).map((e) => ({ key: `extra-${e.id}`, name: e.name, note: "Your own", extra: e.id })),
+  ...brought.map((i) => ({ key: optionKey(i.id), name: i.name, note: i.says, ours: i })),
+];
+export const optionKey = (id: number) => `option-${id}`;
+export const keptOwn = (own: Own, brought: IdeaOption[]) => entries(own, brought).filter((e) => own.rated?.[e.key]?.keep);
+/** The idea being worked on: the one the visitor opened, or else the first one kept. */
+export const nowOn = (own: Own, kept: OwnEntry[]) => kept.find((e) => e.key === own.now) ?? kept[0];
+export const rate = (own: Own, key: string, more: Rated): Own => ({ ...own, rated: { ...own.rated, [key]: { ...own.rated?.[key], ...more } } });
+/** Keeps an idea or lets it go. What the visitor said about it stays, but it is no longer the one to start with. */
+export const keepOwn = (own: Own, key: string, keep: boolean): Own => ({ ...rate(own, key, { keep }), first: !keep && own.first === key ? undefined : own.first });
+
+/** The box of "Check the time" that matches the visitor's own answers. */
+export function timeBox({ effort, timing }: Rated = {}): { name: string; says: string } | null {
+  const e = (Object.keys(EFFORT) as Effort[])[CHOICES.effort.findIndex((x) => x === effort)], t = (Object.keys(TIMING) as Timing[])[CHOICES.timing.findIndex((x) => x === timing)];
+  return e && t ? WORTH[t][e] : null;
+}
+
+/** Shape, Time and Proof are answered for one idea at a time. Past the last idea, the next part opens. */
+export const ONE_BY_ONE = 4, LAST_PART = 6;
+export function move(own: Own, part: number, by: 1 | -1, brought: IdeaOption[]): { part: number; now?: string } | null {
+  const kept = keptOwn(own, brought), other = part >= ONE_BY_ONE ? kept[kept.indexOf(nowOn(own, kept)!) + by] : undefined;
+  if (kept.length && other) return { part, now: other.key };
+  return part + by < 0 || part + by > LAST_PART ? null : { part: part + by };
+}
+
+/** The idea to start with, then by the value the visitor gave. Ideas without a value come last. */
+export function byValue(own: Own, kept: OwnEntry[]): OwnEntry[] {
+  const place = (e: OwnEntry) => { const at = CHOICES.value.findIndex((v) => v === own.rated?.[e.key]?.value); return e.key === own.first ? -1 : at < 0 ? CHOICES.value.length : at; };
+  return [...kept].sort((a, b) => place(a) - place(b));
+}
+
+/** The visitor's ideas as plain text, for the side panel and the copy button. */
+export function summary(own: Own, brought: IdeaOption[]): string {
+  const block = (pairs: [string, string | undefined][]) => pairs.filter(([, words]) => words?.trim()).map(([label, words]) => `${label}: ${words!.trim()}`);
+  const kept = byValue(own, keptOwn(own, brought));
+  return [
+    ...block([["Signal", own.signal], ["Question", own.ask && `${own.kind || "What if"} ${own.ask}`], ["Place", own.place], ["Industry", own.industry]]),
+    ...(kept.length ? [] : entries(own, []).map((e) => `${e.note}: ${e.name}`)),
+    ...kept.map((e, n) => {
+      const r = own.rated![e.key]!, box = timeBox(r);
+      return [`IDEA ${n + 1}${e.key === own.first ? " (start with this)" : ""}: ${e.name}`, ...(e.ours ? [e.ours.says] : []),
+        ...block([["What it does", r.does], ["Form", r.form], ["Work", r.effort], ["Timing", r.timing], [box?.name ?? "", box?.says], ["Why this time", r.why_time], ["Value", r.value], ["Why this value", r.why_value], ["Proof", r.proof], ["Who did it, or a link", r.link], ["First test", r.test]])].join("\n");
+    }),
+  ].join("\n\n");
 }
