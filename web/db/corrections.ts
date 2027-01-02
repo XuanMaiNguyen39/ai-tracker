@@ -11,6 +11,8 @@ export type Corrections = {
   texts?: { item: string; kind: string; body: string }[];
   /** The warning on an idea's way forward, by the idea's name. */
   warnings?: { idea: string; now: { who: string; found: string; instead: string; link: string; news?: string } }[];
+  /** The study an idea rests on, by the idea's name: what we saw, and the example beside its first step. Its rank and points stay. */
+  studies?: { idea: string; saw: string; link: string; note: string; example: { who: string; found: string; limits: string; link: string } }[];
   examples?: { theme: string; name: string; why: string; what: string; source: [name: string, date: string, url: string] }[];
 };
 
@@ -41,11 +43,18 @@ export async function correct(db: Db, month: string, run: string, today: string,
       if (!replaced.has(id)) throw new Error(`${id} was not replaced here`);
       return `{{evidence:${replaced.get(id)}.figure}}`;
     }) });
-  for (const { idea, now } of c.warnings ?? []) {
+  /** Puts a new record of an idea's way forward beside the old one, which is kept. */
+  const again = async (idea: string, changes: Row) => {
     const { id, ...old } = await one(idea, "select * from idea where issue_id = $1 and title = $2 and path_id is not null and replaced_at is null", [month, idea]);
     await db.query("update idea set replaced_at = now() where id = $1", [id]);
-    const made = await add(db, "idea", { ...old, run_id: run, claims_checked_at: today, live_at: today, resources: JSON.stringify(old.resources), warning_case: now });
+    const made = await add(db, "idea", { ...old, run_id: run, claims_checked_at: today, live_at: today, resources: JSON.stringify(old.resources), ...changes });
     await db.query("insert into basis (idea_id, item_id, report_finding_id) select $2, item_id, report_finding_id from basis where idea_id = $1", [id, made]);
+  };
+  for (const { idea, now } of c.warnings ?? []) await again(idea, { warning_case: now });
+  for (const { idea, saw, link, note, example } of c.studies ?? []) {
+    await one(idea, "select id from idea_path where issue_id = $1 and name = $2", [month, idea]);
+    await db.query("update idea_path set saw = $3, saw_link = $4, example_note = $5 where issue_id = $1 and name = $2", [month, idea, saw, link, note]);
+    await again(idea, { similar_example: example });
   }
   for (const { theme, name, why, what, source: [source_name, source_date, source_url] } of c.examples ?? []) {
     const { id, sort_order, ...old } = await one(name, "select * from pilot.theme_examples where theme_id = $1 and name = $2", [theme, name]);

@@ -92,8 +92,10 @@ test("A correction withdraws the wrong evidence, replaces its texts and warning,
     const [example] = await rows("select * from pilot.theme_examples order by id limit 1");
     const now = { source_id: old.source_id, url: (await rows("select url from tracker.source where id = $1", [old.source_id]))[0].url, title: "Example results", published: old.published, figure: "53", unit: "million dollars", finding: "reported cost", passage: "Example" };
     const warning = { who: "Example", found: "Its cost rose.", instead: "Measure first.", link: "https://example.com/results", news: "https://example.com/news" };
+    const study = { who: "A study", found: "They gained 30%.", limits: "One company.", link: "https://example.com/study" };
+    const path = (await rows("select * from tracker.idea_path where issue_id = $1 and name = $2", [way.month, way.title]))[0];
     const given = {
-      evidence: [{ id: old.id, why: "It used the adjusted cost.", now, still: { ...now, figure: null, unit: null, finding: "people came back" } }], texts: [{ item: old.item_id, kind: "headline", body: `{{${old.id}}} spent` }], warnings: [{ idea: way.title, now: warning }],
+      evidence: [{ id: old.id, why: "It used the adjusted cost.", now, still: { ...now, figure: null, unit: null, finding: "people came back" } }], texts: [{ item: old.item_id, kind: "headline", body: `{{${old.id}}} spent` }], warnings: [{ idea: way.title, now: warning }], studies: [{ idea: way.title, saw: "A study of 5,172 people.", link: study.link, note: "They gained 30%.", example: study }],
       examples: [{ theme: example.theme_id, name: example.name, why: "It was too high.", what: "The right words.", source: ["Example", "1 January 2027", "https://example.com/a"] as [string, string, string] }],
     };
     const ratings = await rows("select * from tracker.item_rating order by id"), outlooks = await rows("select * from tracker.outlook order by claim_id, issue_id");
@@ -106,6 +108,8 @@ test("A correction withdraws the wrong evidence, replaces its texts and warning,
     assert.equal((await rows("select from pilot.evidence where item_id = $1 and finding = 'people came back'", [old.item_id])).length, 1);
     const [best] = await rows("select warning_case from pilot.best_ideas where title = $1", [way.title]);
     assert.deepEqual(best.warning_case, warning);
+    assert.deepEqual((await rows("select similar_example as s from pilot.best_ideas where title = $1", [way.title]))[0].s, study);
+    assert.deepEqual((await rows("select * from tracker.idea_path where id = $1", [path.id]))[0], { ...path, saw: "A study of 5,172 people.", saw_link: study.link, example_note: "They gained 30%." }, "its rank and points stay");
     assert.equal((await rows("select from tracker.idea where id = $1 and replaced_at is not null", [way.id])).length, 1);
     assert.deepEqual((await rows("select what from pilot.theme_examples where theme_id = $1 and name = $2", [example.theme_id, example.name])).map((r) => r.what), ["The right words."]);
     assert.deepEqual([await rows("select * from tracker.item_rating order by id"), await rows("select * from tracker.outlook order by claim_id, issue_id")], [ratings, outlooks], "no rating or chance changes");
