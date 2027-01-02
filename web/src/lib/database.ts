@@ -1,5 +1,5 @@
 // The site's only way to the records. Pages read as the "reader" role, which can open the pilot views and nothing else.
-// The owner's desk uses the "desk" role, which also opens the desk's views and calls its two functions.
+// The owner's desk uses the "desk" role, which also opens the desk's views and calls its few functions. The Signals page uses it for the saved list.
 // Online it uses DATABASE_URL. On this Mac, TRACKER_FOLDER names a database made by: npm run db:local, and wins if both are set
 
 export type Query = <Row = Record<string, any>>(sql: string, values?: unknown[]) => Promise<Row[]>;

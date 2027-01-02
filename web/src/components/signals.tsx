@@ -6,10 +6,12 @@ import { angle, point, ringOf, type Area, type Theme } from "../lib/radar.ts";
 import { LEVELS, levelName, shown, type Kind, type RatingRules } from "../lib/rating.ts";
 import { keepInAddress } from "../lib/address.ts";
 import { allByDefault, byImportance, chartLines, FILTERS, FUNCTIONS, isJudged, NARROW, placeDots, placeGroup, toneOf, TYPES, WIDE, type Filter, type Judged, type Proof, type Shape, type Signal, type Tone, type View } from "../lib/signals.ts";
+import type { Saved } from "../lib/saved.ts";
 import { count, fullDate, monthName, monthYear, type Reader } from "../lib/words.ts";
 import { FirstMoment, calm, useOpening } from "./motion.tsx";
 import { Help } from "./help.tsx";
 import { Outside } from "./marks.tsx";
+import { SaveButton, SavedList, SaveLine, useSaved, type Saving } from "./saved.tsx";
 import { Swirl } from "./swirl.tsx";
 
 type Props = {
@@ -17,6 +19,7 @@ type Props = {
   /** The rating rule has not been approved yet. */ sample: boolean;
   chances: Record<string, { percent: number; enough: boolean; independent: number }>;
   /** What the address asks for. */ first: View;
+  /** The signals saved so far. */ saved: Saved;
 };
 const ROLES: [Reader, string, string][] = [["consultant", "Consultant", "Tell a client"], ["engineer", "Engineer", "Build next"], ["student", "Student", "Learn now"]];
 const KINDS: Kind[] = ["opportunity", "risk", "rule"];
@@ -38,8 +41,8 @@ const Hollow = () => <i className="kx ho" aria-hidden="true" />;
 const Bar = ({ tone }: { tone: Tone }) => <i className="ck" style={{ background: TONES[tone] }} aria-hidden="true" />;
 const Kind3 = [["opportunity", "Opportunity", "You could gain"], ["risk", "Risk", "It could harm you"], ["rule", "Rule", "You must follow it"]] as const;
 
-export function Signals({ month, signals, rules, sample, areas, themes, chances, header, sky, sky2, clouds, first }: Props) {
-  const asked = Boolean(first.signal) || Object.values(first.filter).some(Boolean);
+export function Signals({ month, signals, rules, sample, areas, themes, chances, header, sky, sky2, clouds, first, saved }: Props) {
+  const [asked] = useState(Boolean(first.signal) || Object.values(first.filter).some(Boolean)); // as the page was opened, not as it is now
   const opening = useOpening("signals-opening", [1700, 3600], asked);
   const [all, setAll] = useState(first.all);
   const [filter, setFilter] = useState(first.filter);
@@ -48,6 +51,9 @@ export function Signals({ month, signals, rules, sample, areas, themes, chances,
   const [picked, setPicked] = useState(first.signal);
   const [low, setLow] = useState(false);
   const [helping, setHelping] = useState(false);
+
+  const saving = useSaved(saved);
+  const kept = signals.filter((s) => saving.saved[s.id]);
 
   const judged = useMemo(() => signals.filter(isJudged).sort(byImportance), [signals]);
   const inView = (s: Signal) => all || s.fresh || s.updated;
@@ -62,6 +68,8 @@ export function Signals({ month, signals, rules, sample, areas, themes, chances,
   const fresh = base.filter((s) => s.fresh).length, updated = base.filter((s) => s.updated).length;
   const set = (part: Partial<Filter>) => { setFilter({ ...filter, ...part }); if (part.month) setAll(true); };
   const goTo = (id: string) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" }), 80);
+  /** Opens a signal wherever it is: out of the filters, in another month or under "Show more". */
+  const goToSignal = (s: Signal) => { setFilter(FILTERS); if (!inView(s)) setAll(true); setOpenRow(s.id); if (isJudged(s)) setPicked(s.id); goTo(s.id); setTimeout(() => document.querySelector<HTMLElement>(`#${s.id} .rh`)?.focus({ preventScroll: true }), 90); };
   useEffect(() => { if (first.signal) goTo(first.signal); else if (asked) goTo("s3"); }, []);
   // The address always says what is on the page, so it can be reloaded, kept or shared
   const arrived = useRef(false);
@@ -75,7 +83,7 @@ export function Signals({ month, signals, rules, sample, areas, themes, chances,
   const nameOf = (s: Judged) => levelName(s.rating.level, s.kind, s.rating.impact, rules) + (s.rating.needs_proof ? ", needs proof" : "");
   const tones = (tone: string) => dots.filter((s) => toneOf(s) === tone).length;
   const row = (s: Signal) => (
-    <Row key={s.id} s={s} open={openRow === s.id} chosen={chosen?.id === s.id} role={filter.role as Reader | ""} rules={rules} sample={sample} theme={themeOf(s)} all={all} label={isJudged(s) ? nameOf(s) : "Not judged yet"}
+    <Row key={s.id} s={s} saving={saving} open={openRow === s.id} chosen={chosen?.id === s.id} role={filter.role as Reader | ""} rules={rules} sample={sample} theme={themeOf(s)} all={all} label={isJudged(s) ? nameOf(s) : "Not judged yet"}
       toggle={() => { setOpenRow(openRow === s.id ? "" : s.id); if (isJudged(s)) setPicked(s.id); }} />
   );
 
@@ -140,7 +148,8 @@ export function Signals({ month, signals, rules, sample, areas, themes, chances,
         {chosen && <OnRadar s={chosen} name={nameOf(chosen)} rules={rules} areas={areas} themes={themes} chances={chances} open={() => { setFilter(FILTERS); setOpenRow(chosen.id); goTo(chosen.id); }} />}
 
         <section id="s3" className="s3">
-          <h2><span className="k">3</span>{all ? "All signals so far" : "All signals"}</h2><p className="in">Most important first. Open one to read it</p>
+          <h2><span className="k">3</span>{all ? "All signals so far" : "All signals"}</h2><p className="in">Most important first. Open one to read it, or press its star to save it</p>
+          <p><a className="ln" href="#saved" onClick={(e) => { e.preventDefault(); goTo("saved"); document.getElementById("saved")?.focus({ preventScroll: true }); }}>See your saved signals ({kept.length}) ↓</a></p>
           <div className="fl">
             <div><h3>Your role</h3><p className="mu">Show only signals useful to you, with one action for each.</p>
               <div className="rl" role="group" aria-label="Your role">{([["", "Everyone"], ...ROLES] as const).map(([id, name]) => pill(filter.role === id, name, () => set({ role: id })))}</div></div>
@@ -170,6 +179,8 @@ export function Signals({ month, signals, rules, sample, areas, themes, chances,
           {unjudged.length > 0 && <div><div className="gh"><h3>Not judged yet</h3><p className="mu">{many(unjudged.length, "signal")}. We have not scored {unjudged.length === 1 ? "it" : "these"}, so {unjudged.length === 1 ? "it is" : "they are"} not on the chart.</p></div>{unjudged.map(row)}</div>}
         </section>
       </div>
+      <SavedList signals={[...signals].sort((a, b) => Number(isJudged(b)) - Number(isJudged(a)) || (isJudged(a) && isJudged(b) ? byImportance(a, b) : 0))} saving={saving} goTo={goToSignal}
+        level={(s) => <span className="kc">{isJudged(s) ? <><Mark kind={s.kind} tone={toneOf(s)} light />{nameOf(s)}</> : "Not judged yet"}</span>} />
     </>
   );
 }
@@ -255,14 +266,15 @@ function OnRadar({ s, name, rules, areas, themes, chances, open }: { s: Judged; 
   );
 }
 
-function Row({ s, open, chosen, role, rules, sample, theme, all, label, toggle }: { s: Signal; open: boolean; chosen: boolean; role: Reader | ""; rules: RatingRules; sample: boolean; theme: Props["themes"][number] | undefined; all: boolean; label: string; toggle: () => void }) {
+function Row({ s, saving, open, chosen, role, rules, sample, theme, all, label, toggle }: { s: Signal; saving: Saving; open: boolean; chosen: boolean; role: Reader | ""; rules: RatingRules; sample: boolean; theme: Props["themes"][number] | undefined; all: boolean; label: string; toggle: () => void }) {
   const action = role && s.actions[role];
   const judged = isJudged(s) ? s : null;
   return (
-    <article className={chosen ? "rw sel" : "rw"} id={s.id}>
-      <button type="button" className="rh" aria-expanded={open} onClick={toggle}><span><strong>{s.name}</strong><small>{s.fact.replace(/\.$/, "")}{s.updated ? ". Updated this month" : s.fresh && all ? ". New this month" : ""}{judged?.rating.needs_proof ? ". Needs proof" : ""}{s.provisional ? ". Provisional" : ""}</small></span>
+    <article className={`rw${chosen ? " sel" : ""} sva`} id={s.id}>
+      <div className="rl1"><button type="button" className="rh" aria-expanded={open} onClick={toggle}><span><strong>{s.name}</strong><small>{s.fact.replace(/\.$/, "")}{s.updated ? ". Updated this month" : s.fresh && all ? ". New this month" : ""}{judged?.rating.needs_proof ? ". Needs proof" : ""}{s.provisional ? ". Provisional" : ""}</small></span>
         <span className="kt2">{judged && <span className="kc"><Mark kind={judged.kind} tone={toneOf(judged)} light />{judged.rating.level === "act_now" && judged.kind !== "rule" && toneOf(judged) !== "act_now" ? rules.words[judged.kind].top : rules.words[judged.kind].name}</span>}
-          {theme && <span className="thm1"><i style={{ background: AREA[theme.area_id] }} /><span>{theme.short_name}</span></span>}</span><span className="pm" aria-hidden="true">{open ? "–" : "+"}</span></button>
+          {theme && <span className="thm1"><i style={{ background: AREA[theme.area_id] }} /><span>{theme.short_name}</span></span>}</span><span className="pm" aria-hidden="true">{open ? "–" : "+"}</span></button><SaveButton s={s} saving={saving} /></div>
+      <SaveLine s={s} saving={saving} />
       {role && action && <p style={{ paddingBottom: 18 }}><strong>{ROLES.find(([id]) => id === role)![2]}:</strong> {action}</p>}
       {open && (
         <div className="bd">

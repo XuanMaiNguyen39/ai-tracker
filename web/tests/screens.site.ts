@@ -735,6 +735,103 @@ test("The Signals page has no accessibility faults, on both sizes, with a signal
   }
 });
 
+test("A signal is saved with its star, sorted by a category, found in the list, removed and put back", async () => {
+  const page = await signals();
+  const list = page.locator("#saved"), row = page.locator(".rw:visible").first(), star = row.locator(".rl1 > .mk");
+  const name = await row.locator(".rh strong").innerText(), before = await page.locator(".lgd").innerText(), dots = await page.locator(".sd").count();
+  await list.getByText("Nothing saved yet.").waitFor();
+  await star.focus();
+  await page.keyboard.press("Enter");
+  assert.deepEqual([await star.getAttribute("aria-pressed"), await star.getAttribute("aria-label")], ["true", `Saved: ${name}`]);
+  await list.getByRole("heading", { name: "Interesting" }).waitFor();
+  const why = row.getByRole("group");
+  await why.getByRole("button", { name: "Not for me" }).press("Enter");
+  assert.equal(await why.count(), 0, "choosing a category closes the question");
+  assert.equal(await star.evaluate((e) => e === document.activeElement), true, "the keyboard goes back to the star");
+  assert.equal(await star.getAttribute("aria-label"), `Not for me: ${name}`);
+  assert.deepEqual([await page.locator(".lgd").innerText(), await page.locator(".sd").count()], [before, dots], "a category changes no level, count or dot");
+  await star.click();
+  await why.getByRole("button", { name: "Not for me" }).click();
+  assert.equal(await star.innerText(), "Saved", "the same category again goes back to Interesting");
+  await why.getByRole("button", { name: "Big idea" }).click();
+  await page.getByRole("link", { name: "See your saved signals (1)" }).waitFor();
+  await page.waitForTimeout(1700); // the opening has faded
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  assert.deepEqual(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`), []);
+  await list.getByRole("button", { name: `Remove: ${name}` }).press("Enter");
+  assert.equal(await star.innerText(), "Save");
+  await page.keyboard.press("Enter"); // the keyboard is on Undo
+  await list.getByRole("heading", { name: "Big idea" }).waitFor();
+  await star.click();
+  await row.getByRole("button", { name: "Take it off my list" }).click();
+  await list.getByText("Nothing saved yet.").waitFor();
+  await row.getByRole("button", { name: "Undo" }).click();
+  assert.equal(await star.innerText(), "Big idea");
+  await list.getByRole("button", { name: `Remove: ${name}` }).click();
+  await page.waitForLoadState("networkidle");
+  await page.context().close();
+});
+
+test("Go to signal opens a saved signal from behind a filter and from another month", async () => {
+  const page = await signals();
+  await page.getByRole("button", { name: "All time" }).click();
+  const every = await page.locator(".rw").evaluateAll((all) => all.map((e) => e.id));
+  await page.locator(".rl").getByRole("button").first().click();
+  const now = await page.locator(".rw").evaluateAll((all) => all.map((e) => e.id)), older = every.find((id) => !now.includes(id))!;
+  assert.ok(older, "the sample has an older signal");
+  await page.getByRole("button", { name: "All time" }).click();
+  await page.locator(".mre").evaluateAll((all) => all.forEach((d) => ((d as HTMLDetailsElement).open = true)));
+  await page.locator(`#save-${older}`).click();
+  await page.locator(".rl").getByRole("button").first().click();
+  const go = page.locator("#saved").getByRole("link", { name: /Go to signal/ });
+  assert.match((await go.getAttribute("href"))!, new RegExp(`/signals\\?signal=${older}$`));
+  await go.click();
+  await page.locator(`#${older} .bd`).waitFor();
+  const kind = page.getByLabel("Kind", { exact: true });
+  for (const k of ["rule", "risk", "opportunity"]) { await kind.selectOption(k); if (!(await page.locator(`#${older}`).count())) break; }
+  assert.equal(await page.locator(`#${older}`).count(), 0, "a filter hides it");
+  await go.click();
+  await page.locator(`#${older} .bd`).waitFor();
+  assert.equal(await kind.inputValue(), "");
+  await page.waitForFunction((id) => { const top = document.getElementById(id)!.getBoundingClientRect().top; return top >= -1 && top < innerHeight / 2; }, older);
+  await page.locator("#saved").getByRole("button", { name: /^Remove/ }).click();
+  await page.waitForLoadState("networkidle");
+  await page.context().close();
+});
+
+test("The saved list is the same in a second browser, a failed save is put back, and a stranger cannot change it", async () => {
+  const page = await signals();
+  const row = page.locator(".rw:visible").nth(1), star = row.locator(".rl1 > .mk"), name = await row.locator(".rh strong").innerText();
+  const asked = page.waitForRequest((r) => r.method() === "POST");
+  await star.click();
+  const sent = await asked;
+  await row.getByRole("button", { name: "Supporting evidence" }).click();
+  await page.waitForLoadState("networkidle");
+  const other = await signals(PHONE), list = other.locator("#saved");
+  assert.equal(await list.locator("li").count(), 1);
+  assert.match(await list.locator(".svg1").innerText(), new RegExp(`^Supporting evidence[^]*${name}`));
+
+  // The same request without a sign-in, asking for a different category
+  const { cookie: _, ...headers } = await sent.allHeaders();
+  const refused = await fetch(sent.url(), { method: "POST", redirect: "manual", headers: Object.fromEntries(Object.entries(headers).filter(([k]) => !/^(:|host|content-length|connection)/.test(k))), body: sent.postData()!.replace("star", "no") });
+  assert.equal(refused.status, 303);
+  assert.match(refused.headers.get("location")!, /sign-in/);
+
+  await page.route("**/signals**", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+  await page.locator("#saved").getByRole("button", { name: `Remove: ${name}` }).click();
+  await page.getByText("That change was not kept, so we put it back.").waitFor();
+  assert.equal(await star.innerText(), "Supporting evidence");
+  await page.context().close();
+
+  await other.reload();
+  assert.equal(await list.locator("li").count(), 1);
+  await list.getByRole("button", { name: `Remove: ${name}` }).click();
+  await other.waitForLoadState("networkidle");
+  await other.reload();
+  await list.getByText("Nothing saved yet.").waitFor();
+  await other.context().close();
+});
+
 test("Signals works without JavaScript and before there is anything to show", async () => {
   const still = await open("/signals", { scripts: false });
   assert.ok(await rows(still));

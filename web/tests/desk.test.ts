@@ -86,3 +86,24 @@ test("a month is finished once, and never while a run is going", async () => {
   await assert.rejects(desk("select desk.finish_month($1)", [open.month]), /already finished/);
   await assert.rejects(desk("select desk.finish_month('2031-01-01')"), /no such month/);
 });
+
+test("the owner saves a signal under one category, changes it and takes it off, and only the desk's role sees the list", async () => {
+  const shown = (await item("i.status in ('live', 'listed') and i.merged_into is null")).id, before = await item(`i.id = '${shown}'`);
+  const save = (id: string, category: string | null) => desk("select desk.save_signal($1, $2)", [id, category]);
+  const list = () => desk("select id, category from desk.saved_signals");
+  await save(shown, "star");
+  await save(shown, "no");
+  assert.deepEqual(await list(), [{ id: shown, category: "no" }]);
+  assert.deepEqual(await item(`i.id = '${shown}'`), before, "the signal itself is unchanged");
+  await assert.rejects(save(shown, "gold"), /check constraint/);
+  await assert.rejects(save("ITEM-none", "star"), /no such signal/);
+  await assert.rejects(desk("select from tracker.saved_signal"), /permission denied/);
+  await assert.rejects(desk("delete from tracker.saved_signal"), /permission denied/);
+  await db.exec("set session authorization default; set session authorization website; begin; set local role reader");
+  await assert.rejects(db.query("select from desk.saved_signals"), /permission denied/);
+  await db.exec("rollback; reset session authorization; set session authorization default; set session authorization website; begin; set local role reader");
+  await assert.rejects(db.query("select desk.save_signal($1, 'star')", [shown]), /permission denied/);
+  await db.exec("rollback; reset session authorization; set session authorization boss");
+  await save(shown, null);
+  assert.deepEqual(await list(), []);
+});
