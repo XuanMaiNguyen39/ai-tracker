@@ -842,7 +842,7 @@ test("Signals works without JavaScript and before there is anything to show", as
 });
 
 // Ideas
-for (const [name, view] of [["a wide window", { width: 1440, height: 820 }], ["a short laptop", SHORT_LAPTOP]] as const) test(`The Ideas opening and its first six steps each fit one screen on ${name}`, async () => {
+for (const [name, view] of [["a wide window", { width: 1440, height: 820 }], ["a short laptop", SHORT_LAPTOP]] as const) test(`The Ideas opening and its steps each fit one screen on ${name}`, async () => {
   const page = await open("/ideas", { view });
   const high = () => page.evaluate(() => document.querySelector(".op1")!.getBoundingClientRect().height);
   assert.ok((await high()) <= view.height + 1);
@@ -850,36 +850,76 @@ for (const [name, view] of [["a wide window", { width: 1440, height: 820 }], ["a
   await page.getByRole("button", { name: "Start the walkthrough" }).click();
   for (let n = 1; n <= 6; n++) {
     await page.locator('.stp [aria-current="step"] b', { hasText: String(n) }).waitFor();
-    assert.ok((await high()) <= view.height + 1, `step ${n} is ${await high()} high`);
+    if (n !== 3) assert.ok((await high()) <= view.height + 1, `step ${n} is ${await high()} high`); // step 3 shows every idea, so it scrolls
+    if (n === 3) await keep(page, "Newcomers first");
+    if (n === 5) await keep(page, "Newcomers first");
     await page.getByRole("button", { name: /^Next: / }).click();
   }
   await page.getByRole("heading", { name: "Try your own" }).waitFor();
   await page.context().close();
 });
 
-test("Every idea is shown with its reason, and a choice made in one step follows into the next", async () => {
+test("The visitor chooses: nothing is chosen in advance, and each step shows only what was kept", async () => {
   const page = await open("/ideas?step=1");
+  const next = page.getByRole("button", { name: /^Next: / }), step = (n: number) => page.getByRole("button", { name: new RegExp(`^Step ${n} `) }).click();
+  const names = (q: string) => page.locator(q).allInnerTexts();
   await page.getByRole("button", { name: /Claims automation/ }).click();
-  await page.getByRole("button", { name: /^Next: / }).click();
+  await next.click();
   await page.getByRole("button", { name: /Best and worst/ }).click();
   await page.locator(".pn").getByText("Claims adviser", { exact: true }).waitFor();
-  await page.getByRole("button", { name: /^Next: / }).click();
-  assert.equal(await page.locator(".c3.hot strong").innerText(), "Claims adviser");
-  assert.equal(await page.locator(".c3").count(), 12);
-  for (const card of await page.locator(".c3.d, .c3.m").allInnerTexts()) assert.match(card, /(Dropped|Merged)\. \S+/);
-  assert.equal(await page.locator(".c3", { hasText: "Rules checker" }).getByRole("link", { name: "See it" }).count(), 1);
-  await page.getByRole("button", { name: /^Step 5 Weigh/ }).click();
-  await page.locator(".x.no").getByText("Readiness review").waitFor();
+  await next.click();
+  assert.equal(await page.locator(".opt").count(), 15);
+  assert.equal(await page.locator('.opt [aria-pressed="true"]').count(), 0);
+  assert.ok(await next.isDisabled());
+  await page.getByText("Choose at least one idea to go on.").waitFor();
+  for (const n of [4, 5, 6]) { await step(n); await page.getByText("You have no ideas yet.").waitFor(); }
+  await page.getByRole("button", { name: "Go back and choose some" }).click();
+  // By keyboard, and a second press lets an idea go.
+  await page.getByRole("button", { name: /^Local buying guide/ }).focus();
+  await page.keyboard.press("Enter"); await page.keyboard.press("Space");
+  assert.equal(await page.locator(".opt.kp").count(), 0);
+  for (const name of ["Newcomers first", "Decision register", "Customer map 2"]) await keep(page, name);
+  await next.click();
+  await page.locator(".uns").getByText("Customer map 2").waitFor();
+  assert.equal(await page.locator(".r4 .i4 strong").count(), 2);
+  await next.click();
+  assert.equal(await page.locator(".chs button").count(), 3);
+  assert.equal(await page.locator('.chs [aria-pressed="true"]').count(), 0);
+  assert.ok(await next.isDisabled());
+  await keep(page, "Customer map 2"); await keep(page, "Newcomers first");
+  await next.click();
+  assert.deepEqual(await names(".f6 h3"), ["Newcomers first", "Customer map 2"]);
+  await page.locator(".f6", { hasText: "Customer map 2" }).getByText("Score not checked yet").waitFor();
+  await step(3); await keep(page, "Newcomers first"); await step(6);
+  assert.deepEqual(await names(".f6 h3"), ["Customer map 2"]);
+  await step(3); await keep(page, "Newcomers first"); await step(5);
+  assert.equal(await page.locator('.chs [aria-pressed="true"]').count(), 1, "an idea chosen again starts unticked");
   await page.context().close();
 });
 
-test("The best guesses are in order of proof, and choosing one shows its way forward with the others in reach", async () => {
-  const page = await open("/ideas?step=6");
-  assert.deepEqual(await page.locator(".f6 h3").allInnerTexts(), ["Newcomers first", "Decision register", "Small-firm workshop"]); // the 80-point review was ruled out as too slow
-  await page.getByRole("button", { name: "Choose this idea" }).nth(1).click();
-  for (const name of ["What AI does", "What people do", "What you need", "Who has done this", "First test", "Your way in"]) await page.getByRole("heading", { name }).waitFor();
-  await page.locator(".oth").getByRole("button", { name: "Newcomers first" }).click();
-  await page.locator("#way").getByRole("heading", { name: "Newcomers first" }).waitFor();
+/** Presses the button that keeps an idea, or lets it go. */
+async function keep(page: Awaited<ReturnType<typeof open>>, name: string) { await page.locator(".sb").getByRole("button", { name: new RegExp(`^${name}`) }).click(); }
+
+test("Choosing an idea opens its brief, and both ways back keep the visitor's choices", async () => {
+  const page = await open("/ideas?step=3");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const names = ["Newcomers first", "Value check"];
+  for (const name of names) await keep(page, name);
+  await page.getByRole("button", { name: /^Step 5/ }).click();
+  for (const name of names) await keep(page, name);
+  await page.getByRole("button", { name: /^Next: / }).click();
+  await page.getByRole("button", { name: "Choose this idea: Newcomers first" }).click();
+  for (const name of ["Business value", "Who has seen results", "How to make it worth it", "Areas to look into", "Tools to look into", "Words to search", "Start here", "Talk about it"]) await page.getByRole("heading", { name }).waitFor();
+  await page.getByRole("button", { name: "Copy this brief" }).click();
+  await page.getByRole("button", { name: "Copied" }).waitFor();
+  assert.match(await page.evaluate(() => navigator.clipboard.readText()), /^Newcomers first\n[^]+Told by the seller\) https:\/\/research\.example\.com\/news/);
+  await page.goBack();
+  assert.deepEqual(await page.locator(".f6 h3").allInnerTexts(), names);
+  await page.getByRole("button", { name: "Choose this idea: Value check" }).click();
+  await page.getByText("This brief is not researched yet.").waitFor();
+  await page.getByRole("button", { name: "Back to your ideas" }).click();
+  await page.locator(".f6").first().waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement!.getAttribute("aria-label")), "Choose this idea: Value check");
   await page.context().close();
 });
 
@@ -911,10 +951,14 @@ test("A visitor can finish their own idea without typing, copy it, and nothing i
 });
 
 test("The Ideas page has no accessibility faults in any step, on both sizes", async () => {
-  for (const view of [SMALL_LAPTOP, PHONE]) for (let n = 0; n <= 7; n++) {
-    const page = await open(`/ideas?step=${n}`, { view });
+  for (const view of [SMALL_LAPTOP, PHONE]) for (let n = 0; n <= 8; n++) { // 8 is an open brief
+    const page = await open(`/ideas?step=${n < 3 || n === 7 ? n : 3}`, { view });
     if (!n) await page.getByRole("button", { name: "Skip the opening" }).click();
-    if (n === 6) await page.getByRole("button", { name: "Choose this idea" }).first().click();
+    if (n > 2 && n !== 7) for (const name of ["Newcomers first", "Customer map 2"]) await keep(page, name);
+    if (n > 3 && n !== 7) await page.getByRole("button", { name: new RegExp(`^Step ${n > 4 ? 5 : 4}`) }).click();
+    if (n > 4 && n !== 7) await keep(page, "Newcomers first");
+    if (n === 6 || n === 8) await page.getByRole("button", { name: /^Step 6/ }).click();
+    if (n === 8) await page.getByRole("button", { name: /^Choose this idea/ }).click();
     await page.waitForTimeout(2100);
     const { violations } = await new AxeBuilder({ page }).analyze();
     assert.deepEqual(violations.map((v) => `step ${n}, ${view.width}: ${v.id}: ${v.nodes.map((x) => x.target).join(" ")}`), []);
@@ -924,7 +968,7 @@ test("The Ideas page has no accessibility faults in any step, on both sizes", as
 
 test("Ideas works without JavaScript and before there is anything to show", async () => {
   const still = await open("/ideas?step=3", { scripts: false });
-  assert.equal(await still.locator(".c3").count(), 12);
+  assert.equal(await still.locator(".opt").count(), 15);
   await still.context().close();
   const empty = await open("/ideas", { site: "empty" });
   await empty.getByText("No ideas yet.").waitFor();

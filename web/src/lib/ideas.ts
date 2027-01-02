@@ -26,6 +26,12 @@ export const EFFORT: Record<Effort, { name: string; what: string }> = {
 export const TIMING: Record<Timing, { name: string; what: string }> = {
   soon: { name: "Soon", what: "Something will change within 3 months." }, this_year: { name: "This year", what: "Something will change in 3 to 12 months." }, no_rush: { name: "No rush", what: "Later than that, or no known date." },
 };
+/** What makes an idea worth making, by how soon it matters and how long it takes. */
+export const WORTH: Record<Timing, Record<Effort, { name: string; says: string }>> = {
+  soon: { under_a_week: { name: "Quick win", says: "Ready before the news moves on." }, several_weeks: { name: "Tight", says: "The news may move on before it is ready." } },
+  this_year: { under_a_week: { name: "Head start", says: "Ready well before the change." }, several_weeks: { name: "Worth planning", says: "Enough time if you start now." } },
+  no_rush: { under_a_week: { name: "Strong time power", says: "Quick to make, and it stays useful." }, several_weeks: { name: "Room to do it well", says: "No date is pushing you." } },
+};
 
 export type PathIdea = {
   id: number; item_id: string; angle: Angle; saw: string; saw_link: string | null; name: string; says: string;
@@ -33,15 +39,17 @@ export type PathIdea = {
   does: Does | null; form: string | null; effort: Effort | null; timing: Timing | null;
   example_note: string | null; example_points: number | null; example_count: number; rank: number | null; /** Why a best guess stays, moves or is new. */ standing: string | null;
 };
-export type IdeaSignal = { id: string; name: string; kind: Kind | null; /** Its level, in words. */ level: string; hollow: boolean; theme: string; question: string; ideas: PathIdea[] };
-type Link = string | null;
-export type BestIdea = {
-  path_id: number; title: string; problem: string; who_pays: string; why_now: string; first_test: string; proves_it_wrong: string; ai_does: string[]; people_do: string[];
-  resources: { name: string; what: string; link: Link }[]; similar_example: { who: string; found: string; limits: string; link: string }; warning_case: { who: string; found: string; instead: string; link: string; /** A second source, when one does not cover both facts. */ news?: string };
-  role_uses: Record<Reader, string>;
+export type IdeaSignal = { id: string; name: string; kind: Kind | null; /** Its level, in words. */ level: string; hollow: boolean; theme: string; question: string; ideas: PathIdea[]; options: IdeaOption[] };
+/** What opens when a visitor chooses an idea. Every sentence and address comes from the researched file. */
+export type Brief = {
+  pitch: string; figures: { figure: string; meaning: string }[]; results: { who: string; what: string; told_by: string; link: string }[]; not_proven: string; not_proven_link: string | null; how: string[];
+  areas: { name: string; what: string }[]; tools: { name: string; what: string; link: string }[]; search_words: string[]; start_here: string; discuss: string[];
 };
-/** What the best guesses were chosen from: the new signals, and the ideas that came close. */
-export type Compared = { total: number; signals: number; fresh: string[]; close: { name: string; signal: string; points: number }[]; aside: { name: string; why: string }[] };
+/** One of the ideas a visitor chooses from. Its score and example come from the idea's stored path. */
+export type IdeaOption = {
+  id: number; item_id: string; name: string; says: string; good_to_know: string | null; tag: "recommended" | "customer" | null; effort: Effort; timing: Timing; estimated: boolean;
+  does: Does | null; form: string | null; points: number | null; example: string | null; standing: string | null; /** Empty until it is researched. */ brief: Brief | null;
+};
 /** One line in the list a visitor starts their own idea from. */
 export type Choice = { id: string; name: string; fact: string; kind: Kind | null; level: string; theme: string };
 
@@ -60,6 +68,20 @@ type Ranked = Pick<PathIdea, "outcome" | "effort" | "timing" | "example_points" 
 export const rankIdeas = <T extends Ranked>(ideas: T[]): T[] =>
   ideas.filter((i) => i.outcome === "kept" && !tooSlow(i.effort, i.timing) && (i.example_points ?? 0) > 0)
     .sort((a, b) => b.example_points! - a.example_points! || b.example_count - a.example_count).slice(0, 3);
+
+/** The visitor's own ideas, strongest proof first. Ideas without a score follow in the page's order. */
+export const byProof = <T extends Pick<IdeaOption, "points">>(ideas: T[]): T[] => [...ideas].sort((a, b) => (b.points ?? 0) - (a.points ?? 0));
+
+/** A brief as plain text, for the copy button. */
+export function briefText({ name, says, brief: b }: { name: string; says: string; brief: Brief }): string {
+  const part = (title: string, lines: string[]) => `${title}:\n${lines.map((l) => `- ${l}`).join("\n")}`;
+  return [
+    `${name}\n${says}`, `${b.pitch}\n${b.figures.map((f) => `- ${f.figure} ${f.meaning}`).join("\n")}`,
+    part("Who has seen results", b.results.map((r) => `${r.who}: ${r.what} (${r.told_by}) ${r.link}`)), `What this does not prove: ${[b.not_proven, b.not_proven_link].filter(Boolean).join(" ")}`,
+    part("How to make it worth it", b.how), part("Areas to look into", b.areas.map((a) => `${a.name}: ${a.what}`)), part("Tools to look into", b.tools.map((t) => `${t.name}: ${t.what} ${t.link}`)),
+    `Words to search: ${b.search_words.join(", ")}`, `Start here: ${b.start_here}`, part("Talk about it", b.discuss),
+  ].join("\n\n");
+}
 
 // Try your own ---------------------------------------------------------------------------------------------------
 export const CHOICES = {

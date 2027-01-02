@@ -4,9 +4,9 @@ import { test } from "node:test";
 import { connect } from "../db/connect.ts";
 import type { NewIdeas, WayForward } from "../db/ideas.ts";
 import { migrate } from "../db/migrate.ts";
-import { loadSample } from "../db/sample.ts";
-import { corrected, moreIdeas } from "../pipeline/month.ts";
-import { affectedLine, CHOICES, filled, rankIdeas, summary, timingOf, withPlace, worstLine } from "../src/lib/ideas.ts";
+import { loadSample, sampleOptions } from "../db/sample.ts";
+import { corrected, moreIdeas, newOptions } from "../pipeline/month.ts";
+import { affectedLine, briefText, byProof, CHOICES, filled, rankIdeas, summary, timingOf, withPlace, worstLine } from "../src/lib/ideas.ts";
 
 const idea = (name: string, points: number | null, count = 1, more = {}) => ({ name, outcome: "kept" as const, effort: "under_a_week" as const, timing: "this_year" as const, example_points: points, example_count: count, ...more });
 
@@ -116,4 +116,39 @@ test("A correction withdraws the wrong evidence, replaces its texts and warning,
     const [counted] = await rows("select evidence_id as id from tracker.signal limit 1");
     await assert.rejects(corrected(db, way.month, { evidence: [{ id: counted.id, why: "No.", now }] }, "2027-01-02"), /counted signal/);
   } finally { await close(); }
+});
+
+test("The ideas to choose from match the stored ones, and a fuller file only adds briefs", async () => {
+  const { db, close } = await connect(undefined);
+  try {
+    await migrate(db);
+    await loadSample(db);
+    const month = "2026-12-01", file = await sampleOptions(db);
+    const on = async () => (await db.query<{ name: string; brief: object | null; points: number | null; tag: string | null }>("select name, brief, points, tag from pilot.idea_options order by id")).rows;
+    assert.equal((await on()).length, 15);
+    assert.equal((await on()).filter((i) => i.tag === "customer").length, 3);
+    const brief = file.ideas.find((i) => i.brief)!.brief!;
+    const change = (name: string, more: object) => ({ ideas: file.ideas.map((i) => (i.name === name ? { ...i, ...more } : i)) });
+    assert.deepEqual(await newOptions(db, month, change("Value check", { brief })), { ideas: 15, briefs: 3 });
+    assert.equal((await on()).length, 15);
+    assert.deepEqual((await on()).find((i) => i.name === "Value check")!.brief, brief);
+    for (const [more, why] of [[{ value_score: 99 }, /value score/], [{ says: "Something else." }, /wording/], [{ brief: { ...brief, pitch: "" } }, /not whole: pitch/], [{ brief: { ...brief, tools: [{ name: "A", what: "B", link: "http://example.com" }] } }, /not whole: tools/], [{ signal: "Nothing" }, /not on the page/]] as const)
+      await assert.rejects(newOptions(db, month, change("Value check", more)), why);
+    await assert.rejects(newOptions(db, month, change("Customer map 1", { says: "As PwC does it." })), /consulting firm/);
+    await assert.rejects(newOptions(db, month, { ideas: file.ideas.filter((i) => i.name !== "Value check") }), /not in the file/);
+    const { rows: [firm] } = await db.query<{ url: string }>("select url from tracker.source where lane = 'person_only' limit 1");
+    await assert.rejects(newOptions(db, month, change("Value check", { brief: { ...brief, not_proven_link: `${new URL(firm!.url).origin}/report` } })), /only the owner reads/);
+    assert.deepEqual((await on()).find((i) => i.name === "Value check")!.brief, brief, "a refused file changes nothing");
+  } finally {
+    await close();
+  }
+});
+
+test("A visitor's ideas run from the strongest proof, and a copied brief keeps every source", () => {
+  assert.deepEqual(byProof([{ points: null, n: 1 }, { points: 40, n: 2 }, { points: null, n: 3 }, { points: 65, n: 4 }]).map((i) => i.n), [4, 2, 1, 3]);
+  const text = briefText({ name: "Idea", says: "What it does.", brief: {
+    pitch: "Why.", figures: [{ figure: "12%", meaning: "less waiting" }], results: [{ who: "A firm", what: "It worked.", told_by: "Told by the seller", link: "https://example.com/r" }], not_proven: "It was small.", not_proven_link: null,
+    how: ["Start small."], areas: [{ name: "Area", what: "Look." }], tools: [{ name: "Tool", what: "Free.", link: "https://example.com/t" }], search_words: ["one", "two"], start_here: "Ask.", discuss: ["Who?"],
+  } });
+  for (const line of ["Idea\nWhat it does.", "- 12% less waiting", "- A firm: It worked. (Told by the seller) https://example.com/r", "What this does not prove: It was small.\n", "- Tool: Free. https://example.com/t", "Words to search: one, two", "- Who?"]) assert.ok(text.includes(line), line);
 });

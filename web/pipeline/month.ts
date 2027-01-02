@@ -1,6 +1,7 @@
 // Puts a month's new developments on the pages. The words are in private/online/<month>.json, which never leaves this Mac except into the private database.
 //   npm run month -- 2026-12 check    the checker reads every new sentence against its evidence. This spends Console credit, about a cent for each development
 //   npm run month -- 2026-12 ideas    bring new signals into the month's ideas and choose the best guesses again, from private/online/2026-12.ideas.json
+//   npm run month -- 2026-12 options  the ideas a visitor chooses from and their briefs, from private/online/2026-12.options.json. Run it again when more briefs are ready
 //   npm run month -- 2026-12 themes   new words for the theme pages, from private/online/theme-pages.json, and corrected facts from theme-fixes.json
 //   npm run month -- 2026-12 correct  correct records already on the pages, from private/online/corrections.json. Run each file once
 //   npm run month -- 2026-12 add      put them on the pages, all at once. It refuses any sentence the checker has not passed
@@ -16,6 +17,7 @@ import { connect } from "../db/connect.ts";
 import type { Db } from "../db/migrate.ts";
 import { add } from "../db/fill.ts";
 import { addIdeas, type NewIdeas } from "../db/ideas.ts";
+import { addOptions, type OptionFile } from "../db/options.ts";
 import { addMonth, sentences, type NewMonth, type Passed } from "../db/month.ts";
 import { allowance } from "./research.ts";
 
@@ -50,9 +52,9 @@ export async function checkMonth(db: Db, given: NewMonth, passed: Passed, platfo
 }
 
 /** Runs one job on the records, all at once or not at all. */
-async function together(db: Db, work: () => Promise<void>): Promise<void> {
+async function together<T>(db: Db, work: () => Promise<T>): Promise<T> {
   await db.exec("begin; set local search_path = tracker");
-  try { await work(); await db.exec("commit"); } catch (error) { await db.exec("rollback"); throw error; }
+  try { const done = await work(); await db.exec("commit"); return done; } catch (error) { await db.exec("rollback"); throw error; }
 }
 
 /** A day has one record of the owner's own work, so a second job that day joins it. */
@@ -64,6 +66,9 @@ async function ownRun(db: Db, month: string, today: string, step: string): Promi
 /** Adds ideas to a month whose signals are already on the pages. */
 export const moreIdeas = (db: Db, month: string, ideas: NewIdeas, today: string) => together(db, async () => addIdeas(db, month, await ownRun(db, month, today, "Ideas compared with new signals"), today, ideas));
 
+/** Stores the ideas a visitor chooses from. */
+export const newOptions = (db: Db, month: string, file: OptionFile) => together(db, () => addOptions(db, month, file));
+
 /** Corrects records already on the pages, and keeps the old ones. */
 export const corrected = (db: Db, month: string, given: Corrections, today: string) => together(db, async () => correct(db, month, await ownRun(db, month, today, "Records corrected"), today, given));
 
@@ -73,7 +78,7 @@ export const newCases = (db: Db, file: CaseFile, fixes: Fix[], today: string) =>
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const [month, what] = process.argv.slice(2);
-    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(month ?? "") || !["check", "add", "ideas", "themes", "correct"].includes(what ?? "")) throw new Error("Give a month and what to do, like: 2026-12 check");
+    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(month ?? "") || !["check", "add", "ideas", "options", "themes", "correct"].includes(what ?? "")) throw new Error("Give a month and what to do, like: 2026-12 check");
     if (!process.env.DATABASE_URL) throw new Error("The online database is not linked on this Mac");
     const file = (name: string) => new URL(`../../private/online/${name}.json`, import.meta.url);
     const load = (name: string) => JSON.parse(readFileSync(file(name), "utf8"));
@@ -89,6 +94,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       } else if (what === "ideas") {
         await withRole(db, "pipeline", () => moreIdeas(db, `${month}-01`, load(`${month}.ideas`), today));
         console.log("Done. The ideas were compared again");
+      } else if (what === "options") {
+        const r = await withRole(db, "pipeline", () => newOptions(db, `${month}-01`, load(`${month}.options`)));
+        console.log(`Done. ${r.ideas} ideas to choose from, and ${r.briefs} of them have their brief`);
       } else if (what === "themes") {
         await withRole(db, "owner", () => newCases(db, load("theme-pages"), load("theme-fixes"), today));
         console.log("Done. The theme pages have their new words");

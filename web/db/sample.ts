@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { add, addScore, fillEmpty } from "./fill.ts";
 import { addIdeas, type NewIdeas, type WayForward } from "./ideas.ts";
-import type { Angle, Does } from "../src/lib/ideas.ts";
+import { addOptions, type OptionFile } from "./options.ts";
+import { DOES, type Angle, type Brief, type Does, type Effort, type Timing } from "../src/lib/ideas.ts";
 import type { Db } from "./migrate.ts";
 import { addPageTexts, addTheme, addVersions, updateOutlooks, type NewTheme } from "./radar.ts";
 import { addSkills, type NewSkills } from "./skills.ts";
@@ -217,6 +218,7 @@ async function fill(db: Db) {
     evidence: [{ ...from, side: "towards", text: "28.5% of made-up teams used the tool, up from 12% a year earlier." }, { ...from, side: "against", text: "Half of them tried it only once." }, { ...from, side: "background", text: "The example survey asks 500 made-up teams.", more_sources: [{ name: "Example Filings Office", url: "https://filings.example.com/theme" }] }],
   })) });
   await addIdeas(db, "2026-12-01", december, "2026-12-20", sampleIdeas(idOf));
+  await addOptions(db, "2026-12-01", await sampleOptions(db));
   const fresh = await evidence(idOf("Claims automation"), "example-research", december, "2026-12-14", { finding: "Made-up accounts show the saving lasted a second year", kind: "study", proof: 4 });
   assert.ok(fresh);
   await signal("2026-12-01", december, "Claims automation", "Example returns", "supports");
@@ -305,6 +307,23 @@ function sampleIdeas(idOf: (name: string) => string): NewIdeas {
     ],
     best: { "Newcomers first": way("proposal", "our_domain"), "Decision register": way("start_up", "open_field"), "Small-firm workshop": way("product", "open_field") },
   };
+}
+
+/** Every made-up idea as something to choose, with one more for each signal. Two briefs are ready, and the rest are not. */
+export async function sampleOptions(db: Db): Promise<OptionFile> {
+  const { rows } = await db.query<{ signal: string; name: string; says: string; does: Does | null; form: string | null; effort: Effort | null; timing: Timing | null; points: number | null; outcome: string; note: string | null }>(
+    "select i.short_name as signal, p.name, p.says, p.does, p.form, p.effort, p.timing, nullif(p.example_points, 0) as points, p.outcome, p.outcome_note as note from pilot.idea_paths p join pilot.items i on i.id = p.item_id where p.issue_id = '2026-12-01' order by p.id");
+  const link = "https://research.example.com/news";
+  const brief = (name: string): Brief => ({
+    pitch: `A made-up reason to try ${name.toLowerCase()}.`, figures: [{ figure: "12%", meaning: "less made-up waiting" }], results: [{ who: "Example Insurance", what: "It saved a made-up 8%.", told_by: "Told by the seller", link }],
+    not_proven: "It was one made-up company.", not_proven_link: link, how: ["Start with one team.", "Compare it with another."], areas: [{ name: "The first week", what: "What new staff ask." }], tools: [{ name: "Example tool", what: "Free, made-up software.", link }],
+    search_words: ["example words"], start_here: "Write down ten made-up questions.", discuss: ["Who would use this example?"],
+  });
+  const extra = [...new Set(rows.map((r) => r.signal))].map((signal, n) => ({ name: `Customer map ${n + 1}`, signal, says: "A made-up idea for customers.", good_to_know: null, tag: "Customer transformation" as const, effort: "under_a_week" as const, timing: "no_rush" as const, effort_and_timing_are: "estimate", shape: null, value_score: null, brief: null }));
+  return { ideas: [...rows.map((r) => ({
+    name: r.name, signal: r.signal, says: r.says, good_to_know: r.outcome === "kept" ? null : r.note, tag: r.outcome === "kept" ? ("We recommend" as const) : null, effort: r.effort ?? ("under_a_week" as const), timing: r.timing ?? ("no_rush" as const), effort_and_timing_are: r.effort ? "stored" : "estimate",
+    shape: r.does ? `${DOES[r.does].name}, as a ${r.form}` : null, value_score: r.points, brief: ["Newcomers first", "Small-firm workshop"].includes(r.name) ? brief(r.name) : null,
+  })), ...extra] };
 }
 
 /** More made-up records, so every part of the owner's desk has something in it. The month used is the sample's open one, December 2026. */
