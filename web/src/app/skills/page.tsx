@@ -92,6 +92,6 @@ const Stressed = ({ by }: { by: SkillPage["human"][number]["stressed"] }) => {
 const Themes = ({ ids, themes, tones }: { ids: string[]; themes: SkillPage["themes"]; tones: Record<string, string> }) => <>{ids.map((id) => { const t = themes.find((x) => x.id === id); return t && <p key={id} className="kt"><i style={{ background: tones[t.area_id] }} /><span>{t.name}</span></p>; })}</>;
 /** Said only when there is something to watch for: an exam that is ending, or a check that is old or missing. */
 const Status = ({ c, today }: { c: Certification; today: string }) => {
-  const says = [c.status === "retiring" && "Being retired.", !c.last_checked ? "Not checked yet." : checkDue(c.last_checked, today) && `Last checked ${fullDate(c.last_checked)}.`].filter(Boolean).join(" ");
+  const says = [c.status === "retiring" && "Being retired.", !c.last_checked ? "We have not checked this one yet." : checkDue(c.last_checked, today) && `Last checked ${fullDate(c.last_checked)}.`].filter(Boolean).join(" ");
   return says ? <p className="mu sm">{says}</p> : null;
 };

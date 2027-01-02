@@ -10,10 +10,10 @@ html { --vh: 100svh; }
 
 /* The logo on every page but Radar: its dot pops and sends a ring, its eyes open, look over and blink once. */
 .ping-dot, .ping-ripple, .ping-eye { transform-box: fill-box; transform-origin: center; }
-.ping-dot { animation: ping-pop .55s .5s cubic-bezier(.3,1.6,.5,1) both; }
+.ping-dot { animation: ping-pop .55s .5s cubic-bezier(.3,1.6,.5,1) backwards; }
 .ping-ripple { animation: ping-ripple .8s .7s ease-out 2; }
-.ping-eye { animation: ping-open .3s 1.15s ease-out both, ping-blink .28s 2.6s ease-in-out; }
-.ping-eyes { animation: ping-look .4s 1.55s cubic-bezier(.4,0,.2,1) both; }
+.ping-eye { animation: ping-open .3s 1.15s ease-out backwards, ping-blink .28s 2.6s ease-in-out; }
+.ping-eyes { animation: ping-look .4s 1.55s cubic-bezier(.4,0,.2,1) backwards; }
 @keyframes ping-pop { from { transform: scale(0); } to { transform: scale(1); } }
 @keyframes ping-ripple { from { transform: scale(1); opacity: .7; } to { transform: scale(1.55); opacity: 0; } }
 @keyframes ping-open { from { transform: scaleY(.14); } to { transform: scaleY(1); } }
@@ -163,3 +163,60 @@ html { --vh: 100svh; }
   .on-radar .tri { min-width: calc(var(--n) * 104px); }
 }
 @media (max-width: 1100px) and (min-width: 901px) { .on-radar .pg .xs p { font-size: 15.5px; } .on-radar .pg .xs small { font-size: 13px; } }
+
+/* After the second site check, 2 January 2027. */
+
+/* Ping is one picture. Both eyes open and blink as one shape, and nothing in it keeps a layer of its own once it has opened, so
+   a browser short of graphics memory cannot leave a part out. */
+.on-radar .pg .op .pe ellipse { animation: none; }
+.pe, .ping-eye { transform-box: view-box; transform-origin: 109.5px 88px; }
+.on-radar .op.a1:not(.a3) .pe { animation: eye .3s .55s ease-out backwards; }
+.on-radar .pg .op.a1:not(.a3) .pd { animation: pop .5s cubic-bezier(.3,1.6,.5,1) backwards; }
+.on-radar .op.end .pe { animation: blk .3s 1.2s ease-in-out; }
+/* The circling stars are one picture the size of the window (see swirl.tsx). The last sentence gives way to the logo without an empty moment. */
+.omr .swc { position: absolute; left: 0; top: 0; width: 100%; height: min(100%, 100vh); pointer-events: none; }
+.on-radar .pg .op .sto { transition: opacity .4s, visibility 0s .4s; }
+.on-radar .pg .op.a1:not(.a2) .sto .c3 { animation: foc 3s 5.2s cubic-bezier(.3,0,.2,1) both; }
+/* Shooting stars stay faint, and words keep a little dark round them, so a star fades out behind them. */
+.omr .mts { opacity: .6; }
+.omr:not(.on-desk) :has(> .sky) :is(h1, .hd, .in, .stp, .cnt), .on-radar .pg :is(.lb, .iv), .on-signals .pg .lead :is(p, strong, small), .on-ideas .pg :is(.sto, .idn), .on-theme .pg .op1 :is(.ch, .pl) { text-shadow: 0 0 3px #0E141D, 0 0 6px #0E141D, 0 0 10px #0E141D; }
+
+/* Signals. A name above or below its dot may slide to one side. */
+.on-signals .pg .sd:is(.T, .B) span { left: calc(50% + var(--q)); }
+.on-signals .pg .sd.on.T span { top: calc(-19px - var(--u)); }
+@media (min-width: 701px) { .on-signals .pg .sd:is(.R, .L) span { margin-top: var(--q); } }
+.on-signals .pg .sd.on.B span { top: calc(45px + var(--u)); }
+@media (min-width: 701px) and (max-width: 900px) { .on-signals .pg .lp.ph { display: none !important; } }
+@media (max-width: 700px) {
+  .on-signals .pg .sd:is(.pR, .pL) span { top: calc(50% + var(--r)); transform: translateY(-50%); }
+  .on-signals .pg .sd.pR span { left: 24px; right: auto; }
+  .on-signals .pg .sd.pL span { right: 24px; left: auto; }
+  .on-signals .pg .sd.on.pR span { left: 33px; }
+  .on-signals .pg .sd.on.pL span { right: 33px; }
+  .on-signals .pg .sd:is(.pT, .pB) span { left: calc(50% + var(--r)); right: auto; transform: translate(-50%, -50%); }
+  .on-signals .pg .sd span { font: 400 14px/1.1 var(--sans), sans-serif; }
+  .on-signals .pg .sd.pT span { top: -11px; }
+  .on-signals .pg .sd.pB span { top: 37px; }
+  .on-signals .pg .sd.on.pT span { top: calc(-19px - var(--v)); }
+  .on-signals .pg .sd.on.pB span { top: calc(45px + var(--v)); }
+  .on-signals .pg .sd.fo span { white-space: normal; width: var(--f); text-align: center; }
+  .on-signals .pg .sd.on.fo.pT span { top: calc(-27px - var(--v)); }
+  .on-signals .pg .sd.on.fo.pB span { top: calc(53px + var(--v)); }
+}
+
+/* Ideas. Five signals stand in five columns. */
+@media (min-width: 1101px) { .on-ideas .pg .r3 { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; } }
+@media (min-width: 1101px) and (max-height: 799px) { .on-ideas .pg .r3 .c3 { font-size: 15px; } }
+
+/* Radar on a phone: a chosen theme always shows its sentence. */
+@media (max-width: 900px) { .on-radar .pg .thm .pl { display: block; margin: 4px 0 12px; } .on-radar .pg .thm .ac { margin-top: 6px; } }
+/* A mid-size window has room for the areas, and a low one gets a smaller radar, so a theme's buttons stay on the screen. */
+@media (min-width: 701px) and (max-width: 900px) {
+  .on-radar .pg .ro2 { flex-wrap: wrap; row-gap: 8px; padding-right: 0; }
+  .on-radar .pg .bar { display: flex; flex: 1 0 100%; }
+  .on-radar .rd { width: clamp(480px, calc((var(--vh) - 424px) * 2), 690px); }
+}
+
+/* Signals. Where the chart is drawn smaller than its full size, its dots and names shrink with it, so a name stays clear of the next dot. */
+@media (min-width: 701px) and (max-width: 800px), (min-width: 901px) and (max-width: 1140px) { .on-signals .pg .sd { scale: .84; } .on-signals .pg .sd span { font-size: 15px; letter-spacing: -.01em; } }
+@media (min-width: 901px) and (max-width: 1000px) { .on-signals .pg .sd:not(.on):not(:hover):not(:focus-visible) span { opacity: 0; } .on-signals .pg .sd { scale: .78; } }

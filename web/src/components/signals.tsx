@@ -85,7 +85,7 @@ export function Signals({ month, signals, rules, sample, areas, themes, chances,
       <section className={`op1 bn dk ${opening.names}`} suppressHydrationWarning>
         {!asked && <FirstMoment of="signals-opening" />}
         {sky}
-        {!opening.done && <Swirl />}
+        {!opening.done && <><Swirl /><div className="swl" aria-hidden="true" /></>}
         {header}
         <div className="w g" id="s1">
           <div className="lead"><h1 className="h1">Signals</h1><p className="in">What happened, and how much it matters</p>
@@ -187,7 +187,7 @@ function Chart({ dots: every, rules, all, chosen, dim, filtered, label, choose, 
   const grouped = low.length > FEW ? low.filter((s) => s.id !== chosen) : [];
   const dots = every.filter((s) => !grouped.includes(s));
   const ids = every.map((s) => s.id).join() + grouped.length + chosen;
-  const [wide, narrow, far, near] = useMemo(() => { const g = grouped.length ? [placeGroup(grouped, rules, WIDE), placeGroup(grouped, rules, NARROW)] as const : []; return [placeDots(dots, rules, WIDE, g[0]), placeDots(dots, rules, NARROW, g[1]), g[0], g[1]]; }, [ids, rules]);
+  const [wide, narrow, far, near] = useMemo(() => { const g = grouped.length ? [placeGroup(grouped, rules, WIDE), placeGroup(grouped, rules, NARROW)] as const : []; return [placeDots(dots, rules, WIDE, g[0], chosen), placeDots(dots, rules, NARROW, g[1], chosen), g[0], g[1]]; }, [ids, rules]);
   const at = (n: number, of: number) => `${((n / of) * 100).toFixed(2)}%`;
   return (
     <div className="mpp">
@@ -196,8 +196,8 @@ function Chart({ dots: every, rules, all, chosen, dim, filtered, label, choose, 
         const w = wide[n]!, p = narrow[n]!, tone = toneOf(s);
         return (
           <button key={s.id} type="button" aria-pressed={chosen === s.id} aria-label={label(s)} onClick={() => choose(s)}
-            className={`sd ${GROUP[s.rating.level]} ${chosen === s.id ? "on " : ""}${dim(s) ? "dim " : ""}p${p.side ? SIDE[p.side] : p.x > NARROW.width / 2 ? "L" : "R"} ${w.side ? SIDE[w.side] : w.x > WIDE.width / 2 ? "L no" : "R no"}${all || !p.side ? " np" : ""}`}
-            style={{ "--x": at(w.x, WIDE.width), "--y": at(w.y, WIDE.height), "--a": at(p.x, NARROW.width), "--b": at(p.y, NARROW.height), "--dx": `${Math.round(Math.cos(n * 2.4) * 260 + WIDE.width * 0.62 - w.x)}px`, "--dy": `${Math.round(Math.sin(n * 2.4) * 130 + WIDE.height * 0.46 - w.y)}px` } as CSSProperties}>
+            className={`sd ${GROUP[s.rating.level]} ${chosen === s.id ? "on " : ""}${dim(s) ? "dim " : ""}p${p.side ? SIDE[p.side] : p.x > NARROW.width / 2 ? "L" : "R"} ${w.side ? SIDE[w.side] : w.x > WIDE.width / 2 ? "L no" : "R no"}${all || !p.side ? " np" : ""}${p.fold ? " fo" : ""}`}
+            style={{ "--x": at(w.x, WIDE.width), "--y": at(w.y, WIDE.height), "--a": at(p.x, NARROW.width), "--b": at(p.y, NARROW.height), "--q": `${w.shift}px`, "--r": `${p.shift}px`, "--u": `${w.off}px`, "--v": `${p.off}px`, "--f": `${p.fold}px`, "--dx": `${Math.round(Math.cos(n * 2.4) * 260 + WIDE.width * 0.62 - w.x)}px`, "--dy": `${Math.round(Math.sin(n * 2.4) * 130 + WIDE.height * 0.46 - w.y)}px` } as CSSProperties}>
             <i className={`k${KINDS.indexOf(s.kind)}${tone === "critical" ? " cr" : ""}`} style={s.rating.needs_proof ? { border: `4px solid ${TONES[tone]}`, background: "#1B2436" } : { background: TONES[tone] }} /><span>{s.name}</span>
           </button>
         );

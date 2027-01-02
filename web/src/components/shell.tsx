@@ -28,7 +28,7 @@ const Ping = () => (
 const Logo = () => (
   <svg height="34" width="200" viewBox="0 0 896 152" aria-hidden="true">
     <path d={ARCS} fill="none" stroke="var(--ping-ink)" strokeWidth="7" strokeLinecap="round" /><path d={BODY} fill="var(--ping-ink)" />
-    <g className="ping-eyes"><ellipse className="ping-eye" cx="94" cy="88" rx="7.5" ry="13" fill="var(--ping-bg)" /><ellipse className="ping-eye" cx="125" cy="88" rx="7.5" ry="13" fill="var(--ping-bg)" /></g>
+    <g className="ping-eyes"><g className="ping-eye"><ellipse cx="94" cy="88" rx="7.5" ry="13" fill="var(--ping-bg)" /><ellipse cx="125" cy="88" rx="7.5" ry="13" fill="var(--ping-bg)" /></g></g>
     <circle className="ping-ripple" cx="152.6" cy="26.1" r="16" fill="none" stroke="var(--ping-dot)" strokeWidth="4" opacity="0" />
     <circle className="ping-dot" cx="152.6" cy="26.1" r="16" fill="var(--ping-dot)" stroke="var(--ping-bg)" strokeWidth="8" paintOrder="stroke" />
     <path d={LETTERS} fill="var(--ping-ink)" />

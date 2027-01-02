@@ -436,6 +436,48 @@ test("The menu keeps one height from page to page, and no page is wider than a m
   }
 });
 
+test("The radar opening draws its stars and rings in one picture, and Ping always has both eyes and its dot", async () => {
+  const page = await open("/radar");
+  await page.locator(".op.a2:not(.end)").waitFor({ timeout: 14000 });
+  await page.waitForTimeout(600);
+  const seen = await page.evaluate(() => {
+    const el = document.querySelector<HTMLCanvasElement>(".swc")!, all = el.getContext("2d")!.getImageData(0, 0, el.width, el.height).data;
+    let drawn = 0;
+    for (let i = 3; i < all.length; i += 4) if (all[i]) drawn++;
+    const ping = document.querySelector(".pg0")!;
+    return { drawn, fits: el.clientWidth <= innerWidth && el.clientHeight <= innerHeight, layers: document.querySelectorAll(".sg, .pul").length, moving: ping.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length, eyes: [...ping.querySelectorAll(".pe ellipse, .pd")].map((e) => e.getBoundingClientRect().height > 10) };
+  });
+  assert.ok(seen.drawn > 1000 && seen.fits, JSON.stringify(seen));
+  assert.deepEqual([seen.layers, seen.moving, seen.eyes], [0, 0, [true, true, true]]);
+  await page.locator(".op.end").waitFor({ timeout: 8000 });
+  assert.equal(await page.locator(".swc").count(), 0);
+  await page.context().close();
+});
+
+test("No name on the signal chart covers another dot, whichever signal is chosen, at every width", async () => {
+  for (const [width, height] of [[390, 844], [720, 900], [834, 1112], [1024, 768], [1366, 768]] as const) {
+    const page = await open("/signals", { view: { width, height } });
+    const skip = page.getByRole("button", { name: "Skip the opening" });
+    if (await skip.count()) await skip.click().catch(() => {});
+    await page.waitForTimeout(1800);
+    const covered = await page.evaluate(async () => {
+      const bad: string[] = [], dots = [...document.querySelectorAll<HTMLElement>(".sd")];
+      for (const chosen of dots) {
+        chosen.click();
+        await new Promise((done) => setTimeout(done, 450));
+        const name = chosen.querySelector("span")!.getBoundingClientRect();
+        for (const other of document.querySelectorAll(".sd, .grp")) {
+          const r = (other.querySelector("i") ?? other).getBoundingClientRect();
+          if (other !== chosen && name.left < r.right - 3 && r.left < name.right - 3 && name.top < r.bottom - 3 && r.top < name.bottom - 3) bad.push(`${chosen.textContent} covers ${other.textContent}`);
+        }
+      }
+      return bad;
+    });
+    assert.deepEqual(covered, [], `${width} wide`);
+    await page.context().close();
+  }
+});
+
 test("Pause motion stops everything that loops, carries to the next page, and can be undone", async () => {
   const page = await radar();
   await page.waitForTimeout(400);

@@ -17,7 +17,7 @@ import "../omr.css";
 import "./radar.css";
 import "../extra.css";
 
-export const metadata: Metadata = { title: "On My Radar" };
+export const metadata: Metadata = { title: { absolute: "On My Radar" } };
 
 const INK = { people: "#B8541C", business: "#3F56A6", technology: "#1E8562" } as const;
 /** A company's moves stay together, in the order its first one has. */

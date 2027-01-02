@@ -52,7 +52,7 @@ export const chartLines = (rules: RatingRules, c: Shape) => ({
   look: chartX(rules.lines.look_closer.rice, c) - c.room, watch: chartX(rules.lines.watch.rice, c) - c.room, act: chartY(rules.lines.act_now.need, c) + c.room,
 });
 
-export type Dot = { id: string; x: number; y: number; side: "right" | "left" | "above" | "below" | null };
+export type Dot = { id: string; x: number; y: number; side: "right" | "left" | "above" | "below" | null; /** How far a name above or below its dot stands to one side, or one beside it stands lower. */ shift: number; /** How much further off it stands. */ off: number; /** How wide a name on two lines is, when one line would cover something. */ fold: number };
 type Box = { left: number; right: number; top: number; bottom: number };
 const hits = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
@@ -71,34 +71,62 @@ export function placeGroup(signals: Judged[], rules: RatingRules, c: Shape) {
 }
 
 /** Puts every dot at its score. Two dots at one score step aside just enough to be seen, and never across a line. */
-export function placeDots(signals: Judged[], rules: RatingRules, c: Shape, group?: { x: number; y: number }): Dot[] {
-  const lines = chartLines(rules, c), kept = labels(c, lines.watch);
-  if (group) kept.push({ left: group.x - 24, right: group.x + 24, top: group.y - 24, bottom: group.y + 24 });
-  const zone = (x: number, y: number) => `${x > lines.look ? 2 : x > lines.watch ? 1 : 0}${y < lines.act ? "up" : "down"}`;
-  const half = c.size / 2;
+export function placeDots(signals: Judged[], rules: RatingRules, c: Shape, group?: { x: number; y: number }, chosen?: string): Dot[] {
+  const lines = chartLines(rules, c), words = labels(c, lines.watch), kept = [...words];
+  const round = c === NARROW ? 20 : 24;
+  if (group) kept.push({ left: group.x - round, right: group.x + round, top: group.y - round, bottom: group.y + round });
+  const half = c.size / 2, clear = c === WIDE ? half : 10; // as much of a dot as can be seen
+  // A dot belongs where its score puts it, with the whole of it on that side of the line
+  const area = (s: Judged) => {
+    const { rice, need_score: need } = s.rating, { look_closer, watch, act_now } = rules.lines;
+    const right = rice >= look_closer.rice, middle = !right && rice >= watch.rice;
+    return {
+      left: right ? lines.look + clear : middle ? lines.watch + clear : c.box.left + half, right: right ? c.box.right - half : (middle ? lines.look : lines.watch) - clear,
+      top: right && need < act_now.need ? lines.act + clear : c.box.top + half, bottom: right && need >= act_now.need ? lines.act - clear : c.box.bottom - half,
+    };
+  };
   const dots: Dot[] = [];
   for (const s of signals) {
-    const x = chartX(s.rating.rice, c), y = chartY(s.rating.need_score, c);
-    const free = (px: number, py: number) => px >= c.box.left + half && px <= c.box.right - half && py >= c.box.top + half && py <= c.box.bottom - half && zone(px, py) === zone(x, y) && !kept.some((k) => hits(k, { left: px - half, right: px + half, top: py - half, bottom: py + half })) && dots.every((d) => Math.hypot(d.x - px, d.y - py) >= c.size);
+    const own = area(s), x = Math.max(own.left, Math.min(own.right, chartX(s.rating.rice, c))), y = Math.max(own.top, Math.min(own.bottom, chartY(s.rating.need_score, c)));
+    const free = (px: number, py: number) => px >= own.left && px <= own.right && py >= own.top && py <= own.bottom && !kept.some((k) => hits(k, { left: px - half, right: px + half, top: py - half, bottom: py + half })) && dots.every((d) => Math.hypot(d.x - px, d.y - py) >= c.size);
     let spot = { x, y };
-    search: for (let ring = 0; ring < 12; ring++) for (let turn = 0; turn < (ring ? 8 * ring : 1); turn++) {
+    search: for (let ring = 0; ring < 20; ring++) for (let turn = 0; turn < (ring ? 8 * ring : 1); turn++) {
       const angle = (turn / (8 * ring || 1)) * 2 * Math.PI;
       const next = { x: x + ring * (c.size / 2) * Math.cos(angle), y: y + ring * (c.size / 2) * Math.sin(angle) };
       if (free(next.x, next.y)) { spot = next; break search; }
     }
-    dots.push({ id: s.id, ...spot, side: null });
+    dots.push({ id: s.id, ...spot, side: null, shift: 0, off: 0, fold: 0 });
   }
   // Names go where nothing else is. One that fits nowhere is shown when its dot is chosen or pointed at.
-  const taken: Box[] = [...kept, ...dots.map((d) => ({ left: d.x - half, right: d.x + half, top: d.y - half, bottom: d.y + half }))];
+  const taken: Box[] = [...kept, ...dots.map((d) => ({ left: d.x - clear, right: d.x + clear, top: d.y - clear, bottom: d.y + clear }))];
   const crosses = (b: Box) => [lines.look, lines.watch].some((x) => b.left < x && b.right > x) || (b.right > lines.look && b.top < lines.act && b.bottom > lines.act);
-  for (const [n, d] of dots.slice(0, NAMED).entries()) {
-    const wide = signals[n]!.name.length * (signals[n]!.rating.level === "act_now" ? 8.8 : 7.4) + 16;
-    const sides: [Dot["side"], Box][] = [
-      ["right", { left: d.x + half + 1, right: d.x + half + wide, top: d.y - 12, bottom: d.y + 12 }], ["left", { left: d.x - half - wide, right: d.x - half - 1, top: d.y - 12, bottom: d.y + 12 }],
-      ["above", { left: d.x - wide / 2, right: d.x + wide / 2, top: d.y - half - 24, bottom: d.y - half - 1 }], ["below", { left: d.x - wide / 2, right: d.x + wide / 2, top: d.y + half + 1, bottom: d.y + half + 24 }],
-    ];
-    const fits = sides.find(([, box]) => box.left > c.box.left && box.right < c.box.right && box.top > c.box.top && box.bottom < c.box.bottom && !crosses(box) && !taken.some((t) => hits(t, box)));
-    if (fits) { d.side = fits[0]; taken.push(fits[1]); }
+  const named = dots.map((d, n) => ({ d, s: signals[n]!, on: d.id === chosen })).filter(({ on }, n) => on || n < NAMED).sort((a, b) => Number(b.on) - Number(a.on));
+  for (const { d, s, on } of named) {
+    // The chosen dot has a ring round it, so its name stands further off. It always shows, so it takes the place that covers least.
+    const far = half + (on ? 7 : 1), letter = c === NARROW ? 6.7 : s.rating.level === "act_now" ? 8.8 : 7.4;
+    const covers = (box: Box) => taken.reduce((sum, t) => sum + (hits(t, box) ? (words.includes(t) ? 0.4 : 1) : 0), 0) + (crosses(box) ? 0.5 : 0);
+    const look = (wide: number, tall: number) => {
+      const sides: [Dot["side"], Box, number, number][] = [];
+      // Beside its dot, a chosen name may stand a little higher or lower
+      for (const up of on ? [0, -6, 6, -12, 12] : [0]) {
+        const beside = { top: d.y + up - tall / 2, bottom: d.y + up + tall / 2 };
+        sides.push(["right", { left: d.x + far, right: d.x + far + wide, ...beside }, up, 0], ["left", { left: d.x - far - wide, right: d.x - far, ...beside }, up, 0]);
+      }
+      // Above or below, a name may slide sideways as long as it still touches its dot
+      for (const off of on ? [0, 14, 28, 42, 56] : [0]) for (let slide = 0; slide <= wide / 2 - 8; slide += 6) for (const shift of slide ? [-slide, slide] : [0]) {
+        const left = d.x + shift - wide / 2, right = left + wide;
+        sides.push(["above", { left, right, top: d.y - far - off - tall, bottom: d.y - far - off }, shift, off], ["below", { left, right, top: d.y + far + off, bottom: d.y + far + off + tall }, shift, off]);
+      }
+      const inside = sides.filter(([, box]) => box.left > c.box.left && box.right < c.box.right && box.top > c.box.top && box.bottom < c.box.bottom);
+      return on ? inside.sort((a, b) => covers(a[1]) - covers(b[1]))[0] : inside.find(([, box]) => !covers(box));
+    };
+    let best = look(s.name.length * letter + 16, 24);
+    if (on && c === NARROW && s.name.includes(" ") && (!best || covers(best[1]) >= 1)) {
+      const cut = s.name.split(" "), lines = cut.slice(1).map((_, n) => Math.max(cut.slice(0, n + 1).join(" ").length, cut.slice(n + 1).join(" ").length));
+      const fold = Math.ceil(Math.min(...lines) * letter + 20), folded = look(fold, 40);
+      if (folded && (!best || covers(folded[1]) < covers(best[1]))) { best = folded; d.fold = fold; }
+    }
+    if (best) { d.side = best[0]; d.shift = best[2]; d.off = best[3]; taken.push(best[1]); }
   }
   return dots;
 }

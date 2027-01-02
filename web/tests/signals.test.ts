@@ -52,3 +52,16 @@ test("The address brings back a view, ignores what it does not know, and a named
   const wrong = read({ role: "king", theme: "x", signal: "s9", kind: ["risk", "rule"] });
   assert.deepEqual([Object.values(wrong.filter).join(""), wrong.signal, wrong.all], ["", "", false]);
 });
+
+test("The whole of a dot stays in the area its score puts it in, and the chosen name covers no dot", () => {
+  const some = [signal("0", 9, 3.4), signal("1", 10, 3.4), signal("2", 5.5, 9), signal("3", 5.5, 7), signal("4", 5, 3.4), signal("5", 5.4, 3.4), signal("6", 5.2, 3)].map((s) => ({ ...s, name: "Memory shortage" }));
+  for (const c of [WIDE, NARROW]) for (const chosen of some) {
+    const lines = chartLines(RATING_RULES, c), dots = placeDots(some, RATING_RULES, c, undefined, chosen.id), on = dots.find((d) => d.id === chosen.id)!;
+    for (const [n, d] of dots.entries()) assert.ok(some[n]!.rating.rice >= RATING_RULES.lines.look_closer.rice ? d.x - 10 >= lines.look : d.x + 10 <= lines.look, `${c.width} ${n}`);
+    assert.ok(on.side);
+    if (on.side === "above" || on.side === "below") {
+      const tall = on.fold ? 40 : 24, wide = on.fold || 15 * (c === NARROW ? 6.7 : 7.4) + 16, left = on.x + on.shift - wide / 2, edge = on.side === "above" ? on.y - c.size / 2 - 7 - tall - on.off : on.y + c.size / 2 + 7 + on.off;
+      for (const d of dots) assert.ok(d.x + 10 <= left || d.x - 10 >= left + wide || d.y + 10 <= edge || d.y - 10 >= edge + tall, `${c.width}: ${chosen.id} covers ${d.id}`);
+    }
+  }
+});

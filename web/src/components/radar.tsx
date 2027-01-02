@@ -11,7 +11,7 @@ import { Swirl } from "./swirl.tsx";
 
 // The words among circling stars; the logo appears in the middle; its rings spread and the dots show; the radar unfolds and
 // the dots land on it while the logo flies home; the name and the menu; then the radar moves aside for everything else.
-const OPENING = [8300, 10000, 12200, 13800, 15000];
+const OPENING = [7900, 10000, 12200, 13800, 15000];
 /** A month with something to read holds longer than a plain update. */
 const READ_MS = 5600, PLAIN_MS = 3600;
 const COLOURS = { people: "#E87232", business: "#7086F2", technology: "#25A873" } as const;
@@ -77,6 +77,7 @@ export function Radar({ data, header, sky }: { data: Data; header: ReactNode; sk
       <section ref={top} className={`op ${opening.names}`} id="op" suppressHydrationWarning>
         <FirstMoment of="radar-opening" />
         {sky}
+        {!opening.done && <Swirl rings />}
         <div className="sto" aria-hidden="true"><p className="c1">New technology arrives every day.</p><p className="c2">Most of it is noise.</p><p className="c3">We listen for the signals that matter.</p></div>
         {header}
         <div className="w fst">
@@ -113,7 +114,7 @@ export function Radar({ data, header, sky }: { data: Data; header: ReactNode; sk
 
             <div className="rgt">
               <div className="rd" id="rd" ref={disc}>
-                {!opening.done && <><Swirl /><div className="pul" aria-hidden="true"><i /><i /></div></>}
+                {!opening.done && <div className="swl" aria-hidden="true" />}
                 <div className="fld" aria-hidden="true" />
                 <svg className="disc" viewBox="0 0 800 400" aria-hidden="true">
                   <circle cx="400" cy="200" r={EDGE} fill="#0C1117" fillOpacity=".9" /><circle cx="400" cy="200" r={EDGE} fill="#fff" fillOpacity=".05" stroke="#fff" strokeOpacity=".22" />
@@ -144,7 +145,7 @@ export function Radar({ data, header, sky }: { data: Data; header: ReactNode; sk
                   })}
                 </div>
                 <div className="tzr dk" aria-hidden={!teaser} style={{ opacity: teaser ? 1 : 0, pointerEvents: teaser ? "auto" : "none", visibility: teaser ? "visible" : "hidden" }}>
-                  <p className="mu">Coming up: {now.words ?? monthYear(now.month)}</p><p className="sf q">{teaser?.question}</p><p className="mu sm thx" style={{ marginTop: 8 }}>Theme it could move: {themes.find((t) => t.id === teaser?.theme_id)?.name}</p>
+                  <p className="mu">Coming up: {monthYear(now.month)}</p><p className="sf q">{teaser?.question}</p><p className="mu sm thx" style={{ marginTop: 8 }}>Theme it could move: {themes.find((t) => t.id === teaser?.theme_id)?.name}</p>
                   <button type="button" className="bt" onClick={() => end(false)}>Back to today’s radar</button>
                 </div>
               </div>
@@ -156,14 +157,14 @@ export function Radar({ data, header, sky }: { data: Data; header: ReactNode; sk
             <div className="ctl"><button type="button" className="big" onClick={() => { if (playing) { setPlaying(false); setHeld(true); } else run(held ? stop : 0); }}><Icon size={24} d={playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z"} /><span>{playing ? "Pause" : held ? "Continue" : done ? "Play again" : "Start the timeline"}</span></button></div>
             <div className="trk" id="trk" ref={track}>
               <div className="tri" style={{ "--n": stops.length } as CSSProperties}>
-                <input type="range" min={0} max={last} step={1} value={stop} aria-label="Month" aria-valuetext={now.words ?? monthYear(now.month)} onChange={(e) => go(Number(e.target.value))}
+                <input type="range" min={0} max={last} step={1} value={stop} aria-label="Month" aria-valuetext={monthYear(now.month)} onChange={(e) => go(Number(e.target.value))}
                   style={{ "--f": `${(stop / Math.max(1, last)) * 100}%`, "--n": stops.length } as CSSProperties} />
                 <div className="cols" style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}>
                   {stops.map((s, i) => {
                     const here = stop === i, first = s.milestones[0], all = s.milestones.map((m) => m.name).join(", ") || s.signal?.name;
                     return (
                       <div key={s.key} className="col">
-                        <button type="button" className="m" tabIndex={-1} aria-current={here || undefined} style={{ color: here ? "#5CC09B" : "#B4BCC8" }} onClick={() => go(i)}>{s.words ?? `${monthYear(s.month).slice(0, 3)} ${s.month.slice(0, 4)}`}</button>
+                        <button type="button" className="m" tabIndex={-1} aria-current={here || undefined} style={{ color: here ? "#5CC09B" : "#B4BCC8" }} onClick={() => go(i)}>{`${monthYear(s.month).slice(0, 3)} ${s.month.slice(0, 4)}`}</button>
                         <button type="button" className={`mb ${s.coming ? "tz" : nothing(s) ? "sa" : ""}`} tabIndex={-1} title={all} style={{ borderColor: here ? "#5CC09B" : s.coming ? "#7C8798" : "#3A475A" }} onClick={() => go(i)}>
                           {first && <Mark of={first} />}<span>{first?.name ?? s.signal?.name ?? "Update"}{s.milestones.length > 1 && ` +${s.milestones.length - 1}`}</span></button>
                       </div>
@@ -173,10 +174,10 @@ export function Radar({ data, header, sky }: { data: Data; header: ReactNode; sk
               </div>
             </div>
             <div className="cap" aria-live={playing ? "off" : "polite"}>
-              <div><p className="sf">{on ? now.words ?? monthYear(now.month) : "Today"}</p>
+              <div><p className="sf">{on ? monthYear(now.month) : "Today"}</p>
                 <div className="ctl stpn"><button type="button" aria-label="Previous month" onClick={() => go(stop - 1)}><Icon size={18} d="M7 5h2.5v14H7zM19 5v14L10 12z" /></button><button type="button" aria-label="Next month" onClick={() => go(stop + 1)}><Icon size={18} d="M14.5 5H17v14h-2.5zM5 5l9 7-9 7z" /></button></div></div>
               {!on ? <p className="pr">Press Start to watch the year so far, and what we expect next.</p>
-                : <div className="xs"><p><b>{now.coming ? "What we expect" : "What happened"}{!now.coming && now.signals > 0 && <Link href={`/signals?month=${now.month.slice(0, 7)}`} prefetch={false}>See {monthName(now.month)}’s {now.signals === 1 ? "signal" : `${now.signals} signals`}</Link>}</b>{now.milestones.length ? <Told of={now.milestones} /> : (now.signal ? `${now.signal.what.replace(/[.]$/, "")}.` : "The monthly update. No single event stood out.")}</p><p><b>On the radar</b>{words[0]}<small>{words[1]}</small></p></div>}
+                : <div className="xs"><p><b>{now.coming ? "What we expect" : "What happened"}{!now.coming && now.signals > 0 && <Link href={`/signals?month=${now.month.slice(0, 7)}`} prefetch={false}>See {monthName(now.month)}’s {now.signals === 1 ? "signal" : `${now.signals} signals`}</Link>}</b>{now.milestones.length ? <><Told of={now.milestones} />{now.words && `Expected ${/^late/i.test(now.words) ? `late ${monthYear(now.month)}` : now.words}.`}</> : (now.signal ? `${now.signal.what.replace(/[.]$/, "")}.` : "The monthly update. No single event stood out.")}</p><p><b>On the radar</b>{words[0]}<small>{words[1]}</small></p></div>}
             </div>
             <i className="pgb" aria-hidden="true" />
           </section>
