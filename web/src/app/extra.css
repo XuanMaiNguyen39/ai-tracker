@@ -206,7 +206,7 @@ html { --vh: 100svh; }
 
 /* Ideas. Five signals stand in five columns. */
 @media (min-width: 1101px) { .on-ideas .pg .r3 { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; } }
-@media (min-width: 1101px) and (max-height: 799px) { .on-ideas .pg .r3 .c3 { font-size: 15px; } }
+@media (min-width: 1101px) and (max-height: 799px) { .on-ideas .pg .r3 .c3 { font-size: 15px; padding-block: 6px; margin-bottom: 6px; } }
 
 /* Radar on a phone: a chosen theme always shows its sentence. */
 @media (max-width: 900px) { .on-radar .pg .thm .pl { display: block; margin: 4px 0 12px; } .on-radar .pg .thm .ac { margin-top: 6px; } }
@@ -248,3 +248,46 @@ html { --vh: 100svh; }
 
 /* Ideas, step 6 has two notes side by side. Where the second one wraps, both open under the title instead of off the page. */
 @media (max-width: 1000px) { .on-ideas .pg .sh { position: relative; } .on-ideas .pg .sh .ov { position: static; } .on-ideas .pg .sh .ov[open] p { left: 0; right: auto; top: 100%; width: min(440px, 100%); } }
+
+/* A theme's page, in short: why, impact, dated facts, one prediction, and the workings folded away. */
+.on-theme .pg .op1 .pl { margin-top: 14px; }
+.on-theme .why { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px; padding-bottom: 96px; }
+.on-theme .pg .why h2 { margin-bottom: 20px; }
+.on-theme .pg .big { font-size: 25px; line-height: 1.38; }
+.on-theme .pg .tsec { padding-bottom: 88px; }
+.on-theme .pg .tsec > .in { margin-bottom: 20px; }
+.on-theme .evd, .on-theme .cnt2 { list-style: none; margin: 0; padding: 0; }
+.on-theme .evd li { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 32px; padding: 20px 0; border-top: 1px solid #C3CCD7; }
+.on-theme .pg .evd li div p { font-size: 19px; line-height: 1.45; max-width: 46em; }
+.on-theme .pg .evd li div .sm { font-size: 15px; margin-top: 6px; }
+.on-theme .pg .evd .sd { display: flex; align-items: baseline; gap: 10px; font-size: 16px; font-weight: 600; }
+.on-theme .evd .sd i { flex: none; width: 0; height: 0; border: 6px solid transparent; }
+.on-theme .evd .towards i { border-bottom: 10px solid #17694D; border-top: 0; }
+.on-theme .evd .against i { border-top: 10px solid #A9461A; border-bottom: 0; }
+.on-theme .evd .background i { width: 10px; height: 10px; border: 2px solid #4A5464; border-radius: 50%; }
+.on-theme .prd { background: #10161F; border-radius: 28px; padding: 48px 52px; }
+.on-theme .pg .prd h2 { margin-bottom: 32px; }
+.on-theme .pg .prd h3 { font: 600 16px/1.4 var(--sans), sans-serif; color: #B4BCC8; margin-bottom: 8px; }
+.on-theme .pg .prd .big + .sm { margin-top: 10px; }
+.on-theme .pg .prd .cl { font-size: 25px; line-height: 1.35; margin: 36px 0 12px; padding-top: 28px; border-top: 1px solid #35404F; }
+.on-theme .how { border-top: 1px solid #C3CCD7; border-bottom: 1px solid #C3CCD7; padding: 12px 0; }
+.on-theme .how summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; justify-content: space-between; list-style: none; }
+.on-theme .how summary::-webkit-details-marker { display: none; }
+.on-theme .how summary::after { content: ""; width: 11px; height: 11px; border: solid #141B26; border-width: 0 2px 2px 0; transform: rotate(45deg); margin: 0 8px 6px; }
+.on-theme .how[open] summary::after { transform: rotate(-135deg); margin-bottom: -6px; }
+.on-theme .pg .how h2 { font-size: 30px; }
+.on-theme .pg .how h3 { font-size: 24px; margin: 36px 0 10px; }
+.on-theme .pg .how .cd h3 { margin: 0 0 12px; }
+.on-theme .how > p { max-width: 52em; margin-top: 10px; }
+.on-theme .cnt2 li { padding: 14px 0; border-top: 1px solid #DDE2E8; }
+@media (max-width: 900px) {
+  .on-theme .why { grid-template-columns: minmax(0, 1fr); gap: 44px; padding-bottom: 64px; }
+  .on-theme .pg .big, .on-theme .pg .prd .cl { font-size: 21px; }
+  .on-theme .pg .tsec { padding-bottom: 60px; }
+  .on-theme .evd li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .on-theme .pg .evd li div p { font-size: 17px; }
+  .on-theme .prd { padding: 32px 22px; border-radius: 22px; }
+}
+@media (max-width: 900px) { .on-theme .pg .hg > div + div { height: calc(var(--vh) * .44); } }
+.on-theme .how .brs > div { grid-template-columns: 110px minmax(0, 1fr) 112px; }
+@media (max-width: 430px) { .on-theme .pg .op1 h1 { font-size: min(40px, 9.2vw); } }

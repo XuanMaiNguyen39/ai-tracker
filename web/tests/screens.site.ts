@@ -873,7 +873,7 @@ test("The Skills page has no accessibility faults, on both sizes", async () => {
   }
 });
 
-const PARTS = ["The prediction", "Chance over time", "Why it matters", "For and against", "The numbers", "Who is doing it", "Skills it calls for", "What would change our mind"];
+const PARTS = ["Why this is a theme", "Impact", "Evidence", "Our prediction, not happened yet"];
 
 test("The radar opens a theme's full story, which fills the window and follows the set order", async () => {
   const page = await radar();
@@ -886,37 +886,35 @@ test("The radar opens a theme's full story, which fills the window and follows t
   for (const view of [{ width: 1440, height: 820 }, { width: 1366, height: 650 }, { width: 390, height: 760 }]) for (const id of ["TH-0005", "TH-0002"]) {
     const page = await open(`/themes/${id}`, { view });
     assert.equal(Math.round(await page.locator(".op1").evaluate((e) => e.getBoundingClientRect().height)), view.height, id);
-    assert.deepEqual(await page.locator("main h2:visible").allInnerTexts(), PARTS.filter((p) => id === "TH-0005" || p !== "Chance over time"));
+    assert.deepEqual(await page.locator("main h2:visible").allInnerTexts(), [...PARTS, id === "TH-0005" ? "How we got this chance" : "What we have so far"]);
     await page.context().close();
   }
 });
 
-test("A theme's chance matches its records, and every number and example is complete", async () => {
+test("A theme's prediction shows once, apart from today's figure, and its workings open below", async () => {
   const page = await open("/themes/TH-0005");
   await page.getByRole("button", { name: "Skip the opening" }).click();
-  assert.match(await page.locator(".ch").innerText(), /73%[\s\S]*Likely[\s\S]*In use/);
+  assert.ok(!(await page.locator(".op1").innerText()).includes("%"), "the top panel makes no prediction");
+  assert.match(await page.locator(".prd").innerText(), /Today[\s\S]*28\.5%[\s\S]*Our prediction[\s\S]*will use the tool[\s\S]*We give this a 73% chance\./);
+  for (const fact of await page.locator(".evd li").all()) { assert.match(await fact.innerText(), /^(Makes|Background)/); assert.ok(await fact.locator('a[href^="https"]').count()); }
+  assert.equal(await page.locator(".how .brs").first().isVisible(), false);
+  await page.locator(".how summary").click();
   assert.equal(await page.locator("svg.nph g > circle").count(), 3); // October, November and December, and nothing after
-  await page.getByText("It is not a forecast.").waitFor();
-  assert.match(await page.locator("main").innerText(), /Up \d+ points/);
+  assert.match(await page.locator(".how").innerText(), /Moved it up \d+ points/);
   for (const card of await page.locator(".cd:has(.brs)").all()) assert.deepEqual(await card.locator("dt").allInnerTexts(), ["Who", "When", "Source", "Weak point"]);
-  for (const card of await page.locator(".cd:has(.pf)").all()) assert.match(await card.innerText(), /Proof [0-4] of 4: /);
   for (const link of await page.locator('main a[href^="http"]').all()) assert.match(await link.innerText(), /\S/);
-  await page.getByRole("button", { name: "How we set this" }).click();
-  await page.getByText("It is not a statistical margin of error.").waitFor();
+  await page.getByText("not a statistical margin of error").waitFor();
   await page.context().close();
 });
 
 test("A theme with too few signals shows its count, and its stored chance never reaches the browser", async () => {
   const page = await open("/themes/TH-0002");
-  await page.getByText("It has 2 of the 5 independent signals it needs.").waitFor();
+  await page.getByText("Too early to give a chance. We have 2 of the 5 independent signals we need.").waitFor();
+  await page.getByRole("button", { name: "Skip the opening" }).click();
+  await page.locator(".how summary").click();
   await page.getByText("Three more independent signals would let us give a first chance.").waitFor();
-  await page.getByText("None recorded yet.").waitFor();
-  await page.getByText("No company or competitor or free tool example found yet.").waitFor();
   assert.ok(!(await page.content()).replace(/left[^\d]{1,8}70%/g, "").includes("70%")); // a shooting star starts 70% across the sky
   assert.ok(!/"percent":\s*70|\\"percent\\":70/.test(await page.content()));
-  await page.getByRole("button", { name: "Skip the opening" }).click();
-  await page.getByRole("button", { name: "Why no chance yet?" }).click();
-  await page.getByText("Two readings from the same survey count as one.").waitFor();
   await page.context().close();
 });
 
@@ -934,7 +932,7 @@ test("A theme's page has no accessibility faults, on both sizes, with or without
 
 test("A theme's page works without JavaScript, and an unknown theme is not found", async () => {
   const page = await open("/themes/TH-0005", { scripts: false });
-  assert.equal(await page.locator(".ch").evaluate((e) => getComputedStyle(e).opacity), "1");
+  assert.equal(await page.locator(".op1 .pl").evaluate((e) => getComputedStyle(e).opacity), "1");
   await page.context().close();
   const context = await browser.newContext({ extraHTTPHeaders: { cookie } });
   for (const [site, id] of [["sample", "TH-9999"], ["empty", "TH-0001"]] as const) assert.equal((await context.request.get(`http://localhost:${PORTS[site]}/themes/${id}`)).status(), 404);

@@ -5,6 +5,7 @@ import { after, before, test } from "node:test";
 import { connect } from "../db/connect.ts";
 import { migrate, type Db } from "../db/migrate.ts";
 import { addMoves } from "../db/radar.ts";
+import { addCases } from "../db/themes.ts";
 import { loadSample } from "../db/sample.ts";
 import { EVIDENCE_KINDS, READERS, TOPICS } from "../src/lib/records.ts";
 import { LABELS, QUESTIONS, score, VERSION_1 } from "../src/lib/scoring.ts";
@@ -258,7 +259,7 @@ test("quotes stay with the owner, and the pipeline sees only saved notes", async
 
 test("a reader role reaches views only, and sees no private field", async () => {
   const tables = (await all("select table_name from information_schema.tables where table_schema = 'tracker'")).map((t) => t.table_name);
-  assert.equal(tables.length, 67);
+  assert.equal(tables.length, 69);
   for (const role of ["reader", "public_reader"]) for (const table of tables) await refused(role, `select from tracker.${table}`, DENIED);
   for (const view of ["items", "sources"]) await refused("public_reader", `select from pilot.${view}`, DENIED);
   for (const role of ["reader", "public_reader"]) await refused(role, `insert into ${role === "reader" ? "pilot" : "public_site"}.finds (title) values ('x')`, /permission denied|cannot insert/);
@@ -366,6 +367,26 @@ test("a theme's page names its sources, keeps its past, and needs two sources fo
   for (const table of ["theme_story", "theme_fact", "theme_example"]) await assert.rejects(all(`delete from tracker.${table}`), /restrict|never|cannot|history/i, table);
 });
 
+test("a theme's short page keeps its earlier words, and a wrong fact or reading is retired, not rewritten", async () => {
+  const from = { source_name: "Example", source_date: "1 January 2027", source_url: "https://example.com/a" }, side = "towards" as const;
+  const page = { id: "TH-0001", short_name: (await all("select short_name from tracker.theme where id = 'TH-0001'"))[0]!.short_name, why: "New why.", impact: "New impact.", today: "30%", today_source: from, prediction: "It will reach 40%.", decided_by: "A survey.", evidence: [{ ...from, side, text: "A dated fact." }] };
+  const signals = (await all("select from tracker.signal")).length;
+  await as("owner", async () => {
+    const { rows: [fact] } = await db.query<{ finding: string }>("select finding from pilot.theme_facts where theme_id = 'TH-0001' limit 1");
+    await addCases(db, "2027-01-02", { themes: [page] }, [{ why: "It was wrong.", fact: fact!.finding, finding: "The corrected fact." }]);
+    const now = (await db.query<{ finding: string }>("select finding from pilot.theme_facts where theme_id = 'TH-0001'")).rows.map((r) => r.finding);
+    assert.ok(now.includes("The corrected fact.") && !now.includes(fact!.finding));
+    assert.equal((await db.query("select from tracker.theme_fact where finding = $1", [fact!.finding])).rows.length, 1, "the old words are kept");
+    await addCases(db, "2027-01-02", { themes: [] }, [{ why: "It does not bear on the prediction.", fact: "The corrected fact." }]);
+    assert.equal((await db.query("select from pilot.theme_facts where theme_id = 'TH-0001'")).rows.length, now.length - 1, "a fact can be taken out with nothing in its place");
+    assert.deepEqual((await db.query<{ why: string }>("select why from pilot.theme_cases where theme_id = 'TH-0001'")).rows, [{ why: "New why." }]);
+    assert.equal((await db.query("select from tracker.signal")).rows.length, signals, "reading facts never count as signals");
+  });
+  await assert.rejects(as("owner", () => addCases(db, "2027-01-02", { themes: [{ ...page, evidence: [{ ...page.evidence[0]!, source_url: "not a link" }] }] })), /check constraint/);
+  await assert.rejects(as("owner", () => addCases(db, "2027-01-02", { themes: [{ ...page, short_name: "Another" }] })), /is not called/);
+  await assert.rejects(all("delete from tracker.theme_case"), /history/i);
+});
+
 test("a check question is asked by the owner, answered once, and never reworded", async () => {
   const which = "(select min(id) from theme_check)";
   await refused("pipeline", "insert into theme_check (theme_id, question, forecast, asked_on, due_on) values ('TH-0001', 'q', 0.5, '2027-01-01', '2027-03-31')", DENIED);
@@ -384,7 +405,7 @@ test("a finished month keeps its theme pages, and a signal's move is worked out 
   await as("owner", async () => {
     await db.exec("select freeze_issue('2026-12-01')");
     const kinds = (await all("select distinct record_type from issue_record where issue_id = '2026-12-01'")).map((r) => r.record_type);
-    for (const kind of ["theme_story", "theme_fact", "theme_example", "theme_check", "measure"]) assert.ok(kinds.includes(kind), kind);
+    for (const kind of ["theme_story", "theme_fact", "theme_example", "theme_check", "measure", "theme_case"]) assert.ok(kinds.includes(kind), kind);
   });
   const moves = await all("select m.points, s.direction from pilot.signal_moves m join pilot.signals s on s.id = m.id");
   assert.ok(moves.length > 0);

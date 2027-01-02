@@ -8,7 +8,7 @@ import type { Angle, Does } from "../src/lib/ideas.ts";
 import type { Db } from "./migrate.ts";
 import { addPageTexts, addTheme, addVersions, updateOutlooks, type NewTheme } from "./radar.ts";
 import { addSkills, type NewSkills } from "./skills.ts";
-import { addThemePages, type NewThemePage } from "./themes.ts";
+import { addCases, addThemePages, type NewThemePage } from "./themes.ts";
 import { addRating, addRatingVersions, type NewRating } from "./rating.ts";
 
 const NUMBERS = [..."12345"].map(Number);
@@ -210,6 +210,12 @@ async function fill(db: Db) {
   await writeUp("2026-12-01", december, [idOf("Helpdesk assistants"), idOf("Claims automation"), idOf("Voice agent")], [platform, firmA], false);
   await addSkills(db, "2026-12-01", december, "2026-12-20", themes, idOf, SKILLS);
   await addThemePages(db, "2026-10-01", "2026-10-31", themes, Object.fromEntries(THEMES.map((t) => [t.short, samplePage(t.short)])));
+  const from = { source_name: "Example Research", source_date: "1 October 2026", source_url: "https://research.example.com/theme" };
+  await addCases(db, "2026-10-31", { themes: THEMES.map((t) => ({
+    id: themes.get(t.short)!, short_name: t.short, why: "More made-up teams use the tool every year.", impact: "Teams would plan their work in another way.", today: "28.5% of made-up teams (September 2026)", today_source: from,
+    prediction: "By the end of 2027, at least 40% of made-up teams will use the tool.", decided_by: "The example survey.",
+    evidence: [{ ...from, side: "towards", text: "28.5% of made-up teams used the tool, up from 12% a year earlier." }, { ...from, side: "against", text: "Half of them tried it only once." }, { ...from, side: "background", text: "The example survey asks 500 made-up teams.", more_sources: [{ name: "Example Filings Office", url: "https://filings.example.com/theme" }] }],
+  })) });
   await addIdeas(db, "2026-12-01", december, "2026-12-20", sampleIdeas(idOf));
   const fresh = await evidence(idOf("Claims automation"), "example-research", december, "2026-12-14", { finding: "Made-up accounts show the saving lasted a second year", kind: "study", proof: 4 });
   assert.ok(fresh);

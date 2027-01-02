@@ -1,22 +1,19 @@
 "use client";
-// The top of a theme's page: its chance, or how many signals it still needs, beside its place on the radar.
+// The top of a theme's page: its name and meaning, beside its place on the radar. The prediction and its chance come once, further down.
 import Link from "next/link";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { type CSSProperties, type ReactNode } from "react";
 import { ring } from "../lib/outlook.ts";
 import { angle } from "../lib/radar.ts";
 import { radius, spot, type ThemePage } from "../lib/themes.ts";
-import { fullDate } from "../lib/words.ts";
-import { Help } from "./help.tsx";
 import { FirstMoment, useOpening } from "./motion.tsx";
 
 const LIGHT: Record<string, string> = { people: "#EE9560", business: "#8FA2E6", technology: "#5CC09B" }, STRONG: Record<string, string> = { people: "#E87232", business: "#7086F2", technology: "#25A873" };
 export type Other = { id: string; area: string; x: number; y: number };
-type Props = { theme: Pick<ThemePage, "short_name" | "meaning" | "plain" | "area" | "place" | "chances" | "independent" | "needed" | "change">; use: string | null; areas: { id: string; name: string; sort_order: number }[]; /** The other themes that have a chance, as faint dots. */ others: Other[]; header: ReactNode; sky: ReactNode };
+type Props = { theme: Pick<ThemePage, "short_name" | "meaning" | "area" | "place" | "chances">; areas: { id: string; name: string; sort_order: number }[]; /** The other themes that have a chance, as faint dots. */ others: Other[]; header: ReactNode; sky: ReactNode };
 
-export function ThemeTop({ theme: t, use, areas, others, header, sky }: Props) {
+export function ThemeTop({ theme: t, areas, others, header, sky }: Props) {
   const opening = useOpening("theme-opening", [200, 1700, 2900]);
-  const [helping, setHelping] = useState(false);
-  const now = t.chances.at(-1), first = t.chances[0], missing = Math.max(0, t.needed - t.independent);
+  const now = t.chances.at(-1);
   const dot = spot(angle(t.area.sort_order, t.place), now ? radius(now.percent) : 252), from = spot(angle(t.area.sort_order, t.place), 460);
   const light = LIGHT[t.area.id], strong = STRONG[t.area.id]!;
   return (
@@ -28,14 +25,8 @@ export function ThemeTop({ theme: t, use, areas, others, header, sky }: Props) {
         <div className="w hg">
           <div>
             <Link className="bk" href="/radar" prefetch={false}>← Back to the radar</Link>
-            <p className="ar" style={{ color: light }}><i style={{ background: strong }} />{t.area.name}</p><h1>{t.short_name}</h1><p className="in">{t.meaning}</p>
-            {now ? <div className="ch rv r1"><b>{now.percent}%</b><span>{ring(now.percent / 100)}<small>the chance our prediction comes true</small></span>{use && <span className="wd nph" style={{ flex: "none" }}>{use}<small>how widely used today</small></span>}</div>
-              : <div className="rv r1">
-                <div className="five" role="img" aria-label={`${t.independent} of the ${t.needed} signals it needs`}>{Array.from({ length: t.needed }, (_, n) => <i key={n} className={n < t.independent ? "f" : ""} style={{ borderColor: strong, ...(n < t.independent && { background: strong }) }} />)}</div>
-                <p className="te">Too early to say</p><p className="mu">It has {t.independent} of the {t.needed} independent signals it needs.</p>
-              </div>}
-            <p className="pl rv r2">{t.plain}</p>
-            <div className="xs rv r2"><button type="button" className="skp" onClick={() => setHelping(true)}>{now ? "How we set this" : "Why no chance yet?"}</button> <button type="button" className="skp" onClick={opening.play}>Replay the opening</button></div>
+            <p className="ar" style={{ color: light }}><i style={{ background: strong }} />{t.area.name}</p><h1>{t.short_name}</h1><p className="pl rv r1">{t.meaning}</p>
+            <div className="xs rv r2"><button type="button" className="skp" onClick={opening.play}>Replay the opening</button></div>
           </div>
           <div><svg className="tr" viewBox="0 0 600 600" role="img" aria-label={now ? `${t.short_name} sits in the ${ring(now.percent / 100).toLowerCase()} ring of the radar` : `${t.short_name} has no dot on the radar yet`}>
             <circle cx="300" cy="300" r="250" fill="#0C1117" fillOpacity=".85" />
@@ -51,16 +42,6 @@ export function ThemeTop({ theme: t, use, areas, others, header, sky }: Props) {
         </div>
         <button type="button" className="skp sko" onClick={opening.finish}>Skip the opening</button>
       </section>
-      <Help title={now ? "How we set this" : "Why no chance yet?"} open={helping} close={() => setHelping(false)}>
-        {now ? <>
-          <section><h3>The chance</h3><p>{t.chances.length > 1 ? `We judged ${first!.percent}% on ${fullDate(first!.on)}, from the evidence we had then. Each new signal since has moved it up or down.` : `We judged ${now.percent}% on ${fullDate(now.on)}, from the evidence we had then. From the first monthly update, each new signal moves it up or down.`}</p></section>
-          <section><h3>The range</h3><p>{now.low === now.high ? "The range arrives with the first new signals. It will show how far the chance could reasonably sit." : `${now.low}% to ${now.high}% is how far the chance could reasonably sit, given our evidence and how we weigh it. It is not a statistical margin of error.`}</p></section>
-          <section><h3>The rings</h3><p>Likely is 60% or more. Uncertain is 40% to 59%. Unlikely is below 40%.</p></section>
-        </> : <>
-          <section><h3>Five signals first</h3><p>A theme needs five independent signals before we give it a chance. Two readings from the same survey count as one.{missing ? ` This one needs ${missing} more.` : ""}</p></section>
-          <section><h3>What counts</h3><p>Only signals that tell us something about the prediction. An attack in the news may matter a lot and still not count here.</p></section>
-        </>}
-      </Help>
     </>
   );
 }

@@ -2,12 +2,17 @@
 import type { Area } from "./radar.ts";
 
 export type Point = { on: string; percent: number; low: number; high: number };
-export type Fact = { id: string; finding: string; source_name: string; source_date: string; source_url: string | null; /** How far it moved the chance, in points. Background facts moved nothing. */ points: number | null; fresh: boolean };
+export type Fact = { id: string; finding: string; source_name: string; source_date: string; source_url: string | null; /** How far it moved the chance, in points. Background facts moved nothing. */ points: number | null; fresh: boolean; bearing: "direct" | "indirect" };
 export type Reading = { read_on: string; label: string; period: string; value: number; sample: string; url: string; margin: number | null };
 export type Measure = { id: number; title: string; who_is_measured: string; unit: string; weak_point: string; is_survey: boolean; line: number | null; source_name: string; readings: Reading[] };
 export type Example = { id: number; kind: "company" | "competitor" | "free"; name: string; what: string; proof: number; source_name: string; source_date: string; source_url: string };
 export type Check = { id: number; question: string; forecast: number; due_on: string; answer: "yes" | "no" | "void" | null; what_happened: string | null };
+type Link = { name: string; url: string };
+export type Side = "towards" | "against" | "background";
+/** The short page's own words. Its facts explain the theme and never count as signals. */
+export type Case = { why: string; impact: string; evidence: { side: Side; text: string; date: string; sources: Link[] }[]; today: string; today_date: string; today_sources: Link[]; prediction: string; decided_by: string };
 export type ThemePage = {
+  case: Case | null;
   id: string; name: string; short_name: string; meaning: string; joined_because: string; joined: string; area: Area; place: number;
   wording: string; plain: string; decided_by: string; deciding_reading: string; ends_on: string;
   independent: number; needed: number;
@@ -20,6 +25,14 @@ export type ThemePage = {
 
 export const PROOF = ["an opinion", "a seller’s claim", "a survey, or its own estimate", "a measured result", "an independent study"];
 export const KIND = { company: "Company", competitor: "Competitor", free: "Free to build on" } as const;
+export const SIDE: Record<Side, string> = { towards: "Makes the prediction more likely", against: "Makes it less likely", background: "Background" };
+/** What we say about a chance. Under 40% we do not expect it, so it is not called our prediction. */
+export const heading = (percent: number | null) => (percent !== null && percent < 40 ? "What we are testing, not happened yet" : "Our prediction, not happened yet");
+export function chanceLine(percent: number): string {
+  const a = percent === 8 || percent === 11 || percent === 18 || (percent >= 80 && percent < 90) ? "an" : "a";
+  if (percent >= 60) return `We give this ${a} ${percent}% chance.`;
+  return percent >= 40 ? `We give this ${a} ${percent}% chance, so it could go either way.` : `We give this only ${a} ${percent}% chance, so we do not expect it to happen.`;
+}
 /** The last day of a month given by its first. */
 export const endOf = (month: string) => { const d = new Date(`${month}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1, 0); return d.toISOString().slice(0, 10); };
 

@@ -29,7 +29,7 @@ export const TIMING: Record<Timing, { name: string; what: string }> = {
 
 export type PathIdea = {
   id: number; item_id: string; angle: Angle; saw: string; saw_link: string | null; name: string; says: string;
-  outcome: Outcome; reason: Reason | null; outcome_note: string | null; free_checked_on: string | null; free_link: string | null;
+  outcome: Outcome; reason: Reason | null; outcome_note: string | null; merged_into: number | null; free_checked_on: string | null; free_link: string | null;
   does: Does | null; form: string | null; effort: Effort | null; timing: Timing | null;
   example_note: string | null; example_points: number | null; example_count: number; rank: number | null; /** Why a best guess stays, moves or is new. */ standing: string | null;
 };

@@ -20,6 +20,11 @@ export async function getIdeas(): Promise<{ sample: boolean; signals: IdeaSignal
   const known = page?.signals ?? [];
   const order = [...known.filter(isJudged).sort(byImportance), ...known.filter((s) => !isJudged(s))];
   const shown = stored.signals.filter((s) => s.place !== null), nameOf = (id: string): string => stored.signals.find((s) => s.item_id === id)!.short_name;
+  // An idea can have joined one whose signal is no longer on the page. Its reason then names that signal, so it stands alone.
+  for (const p of stored.paths) {
+    const into = p.merged_into && stored.paths.find((q) => q.id === p.merged_into);
+    if (into && !shown.some((s) => s.item_id === into.item_id)) p.outcome_note = `Joined with an idea from ${nameOf(into.item_id)}, a signal we no longer show.`;
+  }
   return {
     sample: shown.some((s) => s.sample),
     signals: shown.map((s) => {
