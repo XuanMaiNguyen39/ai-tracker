@@ -84,7 +84,7 @@ export function Ideas({ sample, signals, best, choices, themes, header, sky, clo
                 <button type="button" className="b2" onClick={() => go(6)}>See our best guess</button>
                 <button type="button" className="b2" onClick={() => go(7)}>Try your own</button>
               </div>
-              <button type="button" className="skp" style={{ marginTop: 22 }} onClick={opening.done ? opening.play : opening.finish}>{opening.done ? "Replay the opening" : "Skip the opening"}</button>
+              <button type="button" className={opening.done ? "xb" : "skp"} style={{ marginTop: 18 }} onClick={opening.done ? opening.play : opening.finish}>{opening.done ? "Replay the opening" : "Skip the opening"}</button>
               <noscript><p>Each step also opens as its own page: {STEPS.map(([, name], n) => <a key={name} href={`/ideas?step=${n + 1}`}>{name} </a>)}</p></noscript>
             </div>
             <div className="fig">

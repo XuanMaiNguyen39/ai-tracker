@@ -423,6 +423,19 @@ test("Nothing in the header touches anything else, from a small window to a big 
   await page.context().close();
 });
 
+test("The menu keeps one height from page to page, and no page is wider than a mid-size window", async () => {
+  for (const view of [{ width: 700, height: 1000 }, { width: 834, height: 1112 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }]) {
+    const tops: number[] = [];
+    for (const path of ["/signals", "/ideas", "/skills"]) {
+      const page = await open(path, { view });
+      tops.push(Math.round((await page.locator("header nav a").first().boundingBox())!.y));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} at ${view.width}`);
+      await page.context().close();
+    }
+    assert.ok(Math.max(...tops) - Math.min(...tops) <= 1, `${view.width}: ${tops}`);
+  }
+});
+
 test("Pause motion stops everything that loops, carries to the next page, and can be undone", async () => {
   const page = await radar();
   await page.waitForTimeout(400);
@@ -581,6 +594,31 @@ test("A theme on the radar leads to its signals", async () => {
   await page.context().close();
 });
 
+test("The address keeps the filters and the open signal, so a reload or a shared link shows the same page", async () => {
+  const page = await signals();
+  await page.getByLabel("Kind", { exact: true }).selectOption("rule");
+  await page.getByRole("button", { name: "All time" }).click();
+  await page.locator(".rw:visible .rh").first().click();
+  const count = await rows(page), name = await page.locator(".rw.sel .rh strong").innerText();
+  await page.waitForFunction(() => /kind=rule/.test(location.search) && /signal=/.test(location.search));
+  await page.reload();
+  assert.equal(await page.getByLabel("Kind", { exact: true }).inputValue(), "rule");
+  assert.equal(await page.locator(".rw.sel .rh strong").innerText(), name);
+  assert.equal(await rows(page), count);
+  await page.getByRole("button", { name: /Clear all/ }).click();
+  await page.waitForFunction(() => !/kind=/.test(location.search));
+  await page.context().close();
+});
+
+test("The reader chosen on the radar stays in its address", async () => {
+  const page = await radar();
+  await page.getByRole("button", { name: "I’m a student", exact: true }).click();
+  await page.waitForURL(/role=student/);
+  await page.reload();
+  assert.equal(await page.getByRole("button", { name: "I’m a student", exact: true }).getAttribute("aria-pressed"), "true");
+  await page.context().close();
+});
+
 test("The Signals page has no accessibility faults, on both sizes, with a signal open", async () => {
   for (const view of [SMALL_LAPTOP, PHONE]) {
     const page = await signals(view);
@@ -708,7 +746,7 @@ test("Skills fills the window, and one path plays at a time from a human skill t
   assert.deepEqual(await page.locator(".nn.on").allInnerTexts(), ["Judgment and ethics", "Example rules", "Keep good records"]);
   assert.equal(await page.locator(".lk.on").count(), 3);
   await page.locator(".pbt:visible").getByText("Path 2 of 5").waitFor(); // it moves on by itself
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByRole("button", { name: "Pause paths", exact: true }).click();
   await page.waitForTimeout(4500);
   assert.match(await page.locator(".pbt:visible").innerText(), /Path 2 of 5/);
   await page.getByRole("button", { name: "Next path" }).click();

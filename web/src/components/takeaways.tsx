@@ -1,12 +1,14 @@
 "use client";
 import { useState } from "react";
+import { keepInAddress } from "../lib/address.ts";
 import type { Takeaway } from "../lib/radar.ts";
 
 const ROLES = [["consultant", "I’m a consultant"], ["engineer", "I’m an engineer"], ["student", "I’m a student"]] as const;
 const THINGS = ["leader", "advert", "firm", "business", "company", "worker", "developer"];
 
-export function Takeaways({ takeaways }: { takeaways: Takeaway[] }) {
-  const [role, setRole] = useState<string>("consultant");
+export function Takeaways({ takeaways, first }: { takeaways: Takeaway[]; /** From the address. */ first?: string }) {
+  const [role, setChosen] = useState<string>(ROLES.some(([id]) => id === first) ? first! : "consultant");
+  const setRole = (id: string) => { setChosen(id); keepInAddress({ role: id }); };
   const t = takeaways.find((x) => x.reader === role);
   return (
     <>

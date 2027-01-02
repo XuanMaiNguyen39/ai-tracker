@@ -16,7 +16,11 @@ import "../../omr.css";
 import "./theme.css";
 import "../../extra.css";
 
-export const metadata: Metadata = { title: { absolute: "Theme | On My Radar" } };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  await requireOwner();
+  const t = await getTheme((await params).id);
+  return { title: { absolute: `${t?.short_name ?? "Theme"} | On My Radar` } };
+}
 const TONE: Record<string, string> = { people: "#B8541C", business: "#3F56A6", technology: "#1E8562" };
 const NUMBER = ["No", "One", "Two", "Three", "Four", "Five"];
 
@@ -35,7 +39,7 @@ export default async function Theme({ params }: { params: Promise<{ id: string }
   return (
     <div className="omr on-theme"><div className="pg">
       <main>
-        <ThemeTop theme={{ short_name: t.short_name, meaning: t.meaning, plain: t.plain, area: t.area, place: t.place, chances: t.chances, independent: t.independent, needed: t.needed, change: t.change }} use={story?.use_level ?? "Not set yet"} areas={radar.areas} others={others} sky={<Sky of={early ? "early" : "theme"} />} header={<Header here="/themes" />} />
+        <ThemeTop theme={{ short_name: t.short_name, meaning: t.meaning, plain: t.plain, area: t.area, place: t.place, chances: t.chances, independent: t.independent, needed: t.needed, change: t.change }} use={story?.use_level ?? null} areas={radar.areas} others={others} sky={<Sky of={early ? "early" : "theme"} />} header={<Header here="/themes" />} />
         <Clouds from="#10161F" left={-300} />
 
         <Part title="The prediction" under="What has to happen, and who decides">

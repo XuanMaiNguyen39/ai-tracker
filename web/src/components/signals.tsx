@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { angle, point, ringOf, type Area, type Theme } from "../lib/radar.ts";
 import { LEVELS, levelName, shown, type Kind, type RatingRules } from "../lib/rating.ts";
-import { byImportance, chartLines, FUNCTIONS, isJudged, NARROW, placeDots, toneOf, TYPES, WIDE, type Judged, type Proof, type Shape, type Signal, type Tone } from "../lib/signals.ts";
+import { keepInAddress } from "../lib/address.ts";
+import { allByDefault, byImportance, chartLines, FILTERS, FUNCTIONS, isJudged, NARROW, placeDots, placeGroup, toneOf, TYPES, WIDE, type Filter, type Judged, type Proof, type Shape, type Signal, type Tone, type View } from "../lib/signals.ts";
 import { count, fullDate, monthName, monthYear, type Reader } from "../lib/words.ts";
 import { FirstMoment, calm, useOpening } from "./motion.tsx";
 import { Help } from "./help.tsx";
@@ -14,11 +15,12 @@ type Props = {
   month: string; signals: Signal[]; rules: RatingRules; areas: Area[]; themes: Omit<Theme, "outlooks">[]; header: ReactNode; sky: ReactNode; sky2: ReactNode; clouds: ReactNode;
   /** The rating rule has not been approved yet. */ sample: boolean;
   chances: Record<string, { percent: number; enough: boolean; independent: number }>;
-  /** Chosen on the Radar page. */ theme?: string; signal?: string;
+  /** What the address asks for. */ first: View;
 };
 const ROLES: [Reader, string, string][] = [["consultant", "Consultant", "Tell a client"], ["engineer", "Engineer", "Build next"], ["student", "Student", "Learn now"]];
 const KINDS: Kind[] = ["opportunity", "risk", "rule"];
-const NONE = { role: "", kind: "", theme: "", type: "", fn: "", industry: "", region: "" };
+/** More low-priority signals than this stand on the chart as one number. */
+const FEW = 4;
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const TODO = [
   { tone: "gold", shape: "opportunity", name: "Gold", what: "A top opportunity", does: "Use it.", roles: ["Raise it with a client.", "Build a small trial.", "Start learning it."] },
@@ -35,19 +37,21 @@ const Hollow = () => <i className="kx ho" aria-hidden="true" />;
 const Bar = ({ tone }: { tone: Tone }) => <i className="ck" style={{ background: TONES[tone] }} aria-hidden="true" />;
 const Kind3 = [["opportunity", "Opportunity", "You could gain"], ["risk", "Risk", "It could harm you"], ["rule", "Rule", "You must follow it"]] as const;
 
-export function Signals({ month, signals, rules, sample, areas, themes, chances, header, sky, sky2, clouds, theme, signal }: Props) {
-  const opening = useOpening("signals-opening", [1700, 3600], Boolean(theme ?? signal));
-  const [all, setAll] = useState(Boolean(theme ?? signal) || !signals.some((s) => s.fresh || s.updated));
-  const [filter, setFilter] = useState({ ...NONE, theme: theme ?? "" });
-  const [more, setMore] = useState(false);
-  const [openRow, setOpenRow] = useState(signal ?? "");
-  const [picked, setPicked] = useState(signal ?? "");
+export function Signals({ month, signals, rules, sample, areas, themes, chances, header, sky, sky2, clouds, first }: Props) {
+  const asked = Boolean(first.signal) || Object.values(first.filter).some(Boolean);
+  const opening = useOpening("signals-opening", [1700, 3600], asked);
+  const [all, setAll] = useState(first.all);
+  const [filter, setFilter] = useState(first.filter);
+  const [more, setMore] = useState(Boolean(first.filter.month || first.filter.type || first.filter.function || first.filter.industry || first.filter.region));
+  const [openRow, setOpenRow] = useState(first.signal);
+  const [picked, setPicked] = useState(first.signal);
+  const [low, setLow] = useState(false);
   const [helping, setHelping] = useState(false);
 
   const judged = useMemo(() => signals.filter(isJudged).sort(byImportance), [signals]);
   const inView = (s: Signal) => all || s.fresh || s.updated;
-  const matches = (s: Signal) => (!filter.role || Boolean(s.actions[filter.role as Reader])) && (!filter.kind || s.kind === filter.kind) && (!filter.theme || s.themes.includes(filter.theme))
-    && (!filter.type || s.type === filter.type) && (!filter.fn || s.functions.includes(filter.fn)) && (!filter.industry || s.industries.includes(filter.industry)) && (!filter.region || s.regions.includes(filter.region));
+  const matches = (s: Signal) => (!filter.role || Boolean(s.actions[filter.role as Reader])) && (!filter.kind || s.kind === filter.kind) && (!filter.theme || s.themes.includes(filter.theme)) && (!filter.month || s.month === filter.month)
+    && (!filter.type || s.type === filter.type) && (!filter.function || s.functions.includes(filter.function)) && (!filter.industry || s.industries.includes(filter.industry)) && (!filter.region || s.regions.includes(filter.region));
   const base = signals.filter(inView);
   const dots = judged.filter(inView);
   const listed = base.filter(matches);
@@ -55,9 +59,15 @@ export function Signals({ month, signals, rules, sample, areas, themes, chances,
   const chosen = dots.find((s) => s.id === picked) ?? dots.find(matches) ?? dots[0];
   const filtered = Object.values(filter).some(Boolean);
   const fresh = base.filter((s) => s.fresh).length, updated = base.filter((s) => s.updated).length;
-  const set = (part: Partial<typeof NONE>) => setFilter({ ...filter, ...part });
+  const set = (part: Partial<Filter>) => { setFilter({ ...filter, ...part }); if (part.month) setAll(true); };
   const goTo = (id: string) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" }), 80);
-  useEffect(() => { if (signal) goTo(signal); else if (theme) goTo("s3"); }, []);
+  useEffect(() => { if (first.signal) goTo(first.signal); else if (asked) goTo("s3"); }, []);
+  // The address always says what is on the page, so it can be reloaded, kept or shared
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (!arrived.current) { arrived.current = true; return; }
+    keepInAddress({ ...filter, signal: openRow, view: all === allByDefault(signals, filter, openRow) ? "" : all ? "all" : "month" });
+  }, [all, filter, openRow]);
 
   const themeOf = (s: Signal) => themes.find((t) => t.id === s.themes[0]);
   const values = (of: (s: Signal) => string[]) => [...new Set(signals.flatMap(of))].sort();
@@ -73,7 +83,7 @@ export function Signals({ month, signals, rules, sample, areas, themes, chances,
   return (
     <>
       <section className={`op1 bn dk ${opening.names}`} suppressHydrationWarning>
-        {!theme && !signal && <FirstMoment of="signals-opening" />}
+        {!asked && <FirstMoment of="signals-opening" />}
         {sky}
         {!opening.done && <Swirl />}
         {header}
@@ -95,9 +105,9 @@ export function Signals({ month, signals, rules, sample, areas, themes, chances,
           <div className="cb">
             <div className="ch1"><div><h2><span className="k">1</span>Signal chart</h2></div>{sample && <span className="smp">Sample scores</span>}
               <button type="button" className="hwb" onClick={() => setHelping(true)}>How we score it</button>
-              <div className="rl" role="group" aria-label="Which signals the chart shows">{pill(!all, month0, () => setAll(false))}{pill(all, "All time", () => setAll(true))}</div>
+              <div className="rl" role="group" aria-label="Which signals the chart shows">{pill(!all, month0, () => { setAll(false); if (filter.month) setFilter({ ...filter, month: "" }); })}{pill(all, "All time", () => setAll(true))}</div>
               <p className="in" style={{ flex: "1 1 100%" }}>{dots.length ? "Choose a dot to see its theme below" : "No signal has been judged yet"}</p></div>
-            <Chart dots={dots} rules={rules} all={all} chosen={chosen?.id} dim={(s) => !matches(s)} label={(s) => `${s.name}: ${rules.words[s.kind].name}, ${nameOf(s)}`} choose={(s) => setPicked(s.id)} />
+            <Chart dots={dots} rules={rules} all={all} chosen={chosen?.id} dim={(s) => !matches(s)} filtered={filtered} toLow={() => { setLow(true); goTo("low"); }} label={(s) => `${s.name}: ${rules.words[s.kind].name}, ${nameOf(s)}`} choose={(s) => setPicked(s.id)} />
             <div className="lp ph"><p><span className="gd2"><Mark kind="opportunity" tone="gold" />Gold: top opportunity</span><span><Mark kind="risk" tone="critical" />Critical risk</span></p>
               <p>{([["act_now", "Act now"], ["look_closer", "Look closer"], ["watch", "Watch"], ["low_priority", "Low"]] as const).map(([tone, name]) => <span key={tone}><Bar tone={tone} />{name}</span>)}</p>
               <p>{Kind3.map(([kind, name]) => <span key={kind}><Mark kind={kind} />{name}</span>)}<span><Hollow />Needs proof</span></p></div>
@@ -126,7 +136,7 @@ export function Signals({ month, signals, rules, sample, areas, themes, chances,
       {clouds}
 
       <div className="w">
-        {chosen && <OnRadar s={chosen} name={nameOf(chosen)} rules={rules} areas={areas} themes={themes} chances={chances} open={() => { setFilter(NONE); setOpenRow(chosen.id); goTo(chosen.id); }} />}
+        {chosen && <OnRadar s={chosen} name={nameOf(chosen)} rules={rules} areas={areas} themes={themes} chances={chances} open={() => { setFilter(FILTERS); setOpenRow(chosen.id); goTo(chosen.id); }} />}
 
         <section id="s3" className="s3">
           <h2><span className="k">3</span>{all ? "All signals so far" : "All signals"}</h2><p className="in">Most important first. Open one to read it</p>
@@ -137,12 +147,13 @@ export function Signals({ month, signals, rules, sample, areas, themes, chances,
             <Pick name="Theme" hint="Show signals about one big change." none={`All ${count(themes.length).toLowerCase()} themes`} value={filter.theme} set={(t) => set({ theme: t })} options={areas.flatMap((a) => themes.filter((t) => t.area_id === a.id).map((t): [string, string] => [t.id, t.name]))} />
           </div>
           <div className="bar"><p aria-live="polite">{filtered ? `Showing ${listed.length} of ${base.length}` : `Showing all ${base.length}`}</p>
-            <button type="button" className="ln" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Hide extra filters" : "More filters: type, function, industry, region"}</button>
-            {filtered && <button type="button" className="ln" onClick={() => setFilter(NONE)}>Clear all: show every signal again</button>}</div>
+            <button type="button" className="ln" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Hide extra filters" : "More filters: month, type, function, industry, region"}</button>
+            {filtered && <button type="button" className="ln" onClick={() => setFilter(FILTERS)}>Clear all: show every signal again</button>}</div>
           {more && (
             <div className="fl m4">
+              <Pick name="Month" hint="When it happened." none="All months" value={filter.month} set={(m) => set({ month: m })} options={values((s) => [s.month]).reverse().map((m) => [m, monthYear(`${m}-01`)])} />
               <Pick name="Type of signal" hint={TYPES[filter.type] ?? "The kind of news, such as a law or a new product."} none="All types" value={filter.type} set={(type) => set({ type })} options={Object.keys(TYPES).map((x) => [x, x])} />
-              <Pick name="Business function" hint="Which part of a company it touches." none="All functions" value={filter.fn} set={(fn) => set({ fn })} options={values((s) => s.functions).map((x) => [x, x])} />
+              <Pick name="Business function" hint="Which part of a company it touches." none="All functions" value={filter.function} set={(fn) => set({ function: fn })} options={values((s) => s.functions).map((x) => [x, x])} />
               <Pick name="Industry" hint="Which kind of company it is about." none="All industries" value={filter.industry} set={(industry) => set({ industry })} options={values((s) => s.industries).map((x) => [x, x])} />
               <Pick name="Region" hint="Where the news applies." none="All regions" value={filter.region} set={(region) => set({ region })} options={values((s) => s.regions).map((x) => [x, x])} />
             </div>
@@ -151,7 +162,9 @@ export function Signals({ month, signals, rules, sample, areas, themes, chances,
           {base.length > 0 && !listed.length && <p style={{ marginTop: 24 }}>No signals match. Remove a filter, or choose “Clear all”.</p>}
           {LEVELS.map((level) => {
             const group = listed.filter(isJudged).filter((s) => s.rating.level === level).sort(byImportance);
-            return group.length > 0 && <div key={level}><div className="gh"><h3><Mark tone={level} light />{rules.words[level].name}</h3><p className="mu">{many(group.length, "signal")}. {rules.words[level].means}</p></div>{group.map(row)}</div>;
+            const rest = level === "low_priority" && group.length > FEW + 2 ? group.slice(FEW) : [];
+            return group.length > 0 && <div key={level} id={level === "low_priority" ? "low" : undefined} className="lvg"><div className="gh"><h3><Mark tone={level} light />{rules.words[level].name}</h3><p className="mu">{many(group.length, "signal")}. {rules.words[level].means}</p></div>{group.slice(0, group.length - rest.length).map(row)}
+              {rest.length > 0 && <details className="mre" open={low || rest.some((s) => s.id === openRow)} onToggle={(e) => setLow(e.currentTarget.open)}><summary>{low || rest.some((s) => s.id === openRow) ? "Show fewer" : `Show ${rest.length} more`}</summary>{rest.map(row)}</details>}</div>;
           })}
           {unjudged.length > 0 && <div><div className="gh"><h3>Not judged yet</h3><p className="mu">{many(unjudged.length, "signal")}. We have not scored {unjudged.length === 1 ? "it" : "these"}, so {unjudged.length === 1 ? "it is" : "they are"} not on the chart.</p></div>{unjudged.map(row)}</div>}
         </section>
@@ -168,9 +181,13 @@ const GROUP = { act_now: "g0", look_closer: "g1", watch: "g2", low_priority: "g3
 const SIDE = { right: "R", left: "L", above: "T", below: "B" } as const;
 
 /** One set of dots for both shapes of the chart: --x and --y place a dot on a laptop, --a and --b on a phone. */
-function Chart({ dots, rules, all, chosen, dim, label, choose }: { dots: Judged[]; rules: RatingRules; all: boolean; chosen?: string; dim: (s: Judged) => boolean; label: (s: Judged) => string; choose: (s: Judged) => void }) {
-  const ids = dots.map((s) => s.id).join();
-  const [wide, narrow] = useMemo(() => [placeDots(dots, rules, WIDE), placeDots(dots, rules, NARROW)], [ids, rules]);
+function Chart({ dots: every, rules, all, chosen, dim, filtered, label, choose, toLow }: { dots: Judged[]; filtered: boolean; toLow: () => void; rules: RatingRules; all: boolean; chosen?: string; dim: (s: Judged) => boolean; label: (s: Judged) => string; choose: (s: Judged) => void }) {
+  // Many low-priority signals say little one by one, so they stand together as one number. A chosen one still has its own dot.
+  const low = every.filter((s) => s.rating.level === "low_priority" && !(filtered && dim(s)));
+  const grouped = low.length > FEW ? low.filter((s) => s.id !== chosen) : [];
+  const dots = every.filter((s) => !grouped.includes(s));
+  const ids = every.map((s) => s.id).join() + grouped.length + chosen;
+  const [wide, narrow, far, near] = useMemo(() => { const g = grouped.length ? [placeGroup(grouped, rules, WIDE), placeGroup(grouped, rules, NARROW)] as const : []; return [placeDots(dots, rules, WIDE, g[0]), placeDots(dots, rules, NARROW, g[1]), g[0], g[1]]; }, [ids, rules]);
   const at = (n: number, of: number) => `${((n / of) * 100).toFixed(2)}%`;
   return (
     <div className="mpp">
@@ -179,12 +196,13 @@ function Chart({ dots, rules, all, chosen, dim, label, choose }: { dots: Judged[
         const w = wide[n]!, p = narrow[n]!, tone = toneOf(s);
         return (
           <button key={s.id} type="button" aria-pressed={chosen === s.id} aria-label={label(s)} onClick={() => choose(s)}
-            className={`sd ${GROUP[s.rating.level]} ${chosen === s.id ? "on " : ""}${dim(s) ? "dim " : ""}p${p.side ? SIDE[p.side] : p.x > NARROW.width / 2 ? "L" : "R"} ${w.side ? SIDE[w.side] : "no"}${all || !p.side ? " np" : ""}`}
+            className={`sd ${GROUP[s.rating.level]} ${chosen === s.id ? "on " : ""}${dim(s) ? "dim " : ""}p${p.side ? SIDE[p.side] : p.x > NARROW.width / 2 ? "L" : "R"} ${w.side ? SIDE[w.side] : w.x > WIDE.width / 2 ? "L no" : "R no"}${all || !p.side ? " np" : ""}`}
             style={{ "--x": at(w.x, WIDE.width), "--y": at(w.y, WIDE.height), "--a": at(p.x, NARROW.width), "--b": at(p.y, NARROW.height), "--dx": `${Math.round(Math.cos(n * 2.4) * 260 + WIDE.width * 0.62 - w.x)}px`, "--dy": `${Math.round(Math.sin(n * 2.4) * 130 + WIDE.height * 0.46 - w.y)}px` } as CSSProperties}>
             <i className={`k${KINDS.indexOf(s.kind)}${tone === "critical" ? " cr" : ""}`} style={s.rating.needs_proof ? { border: `4px solid ${TONES[tone]}`, background: "#1B2436" } : { background: TONES[tone] }} /><span>{s.name}</span>
           </button>
         );
       })}
+      {far && near && <button type="button" className="grp" aria-label={`${grouped.length} more low priority signals. Go to them in the list`} title="See them in the list" onClick={toLow} style={{ "--x": at(far.x, WIDE.width), "--y": at(far.y, WIDE.height), "--a": at(near.x, NARROW.width), "--b": at(near.y, NARROW.height) } as CSSProperties}>{grouped.length}</button>}
     </div>
   );
 }

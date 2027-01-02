@@ -10,8 +10,8 @@ export type Theme = {
   /** Oldest first. */
   outlooks: Outlook[];
 };
-export type Milestone = { id: number; theme_id: string; month: string; date_words: string | null; name: string; state: "happened" | "coming" | "missed"; question: string | null; what: string; rank: number; /** The company behind it, when its mark can be shown. */ maker: string | null };
-export type Stop = { key: string; month: string; words: string | null; coming: boolean; milestones: Milestone[]; /** An outlook was worked out for this month. */ update: boolean; /** A month without a milestone is named by a signal instead. */ signal?: { name: string; what: string } };
+export type Milestone = { id: number; theme_id: string; month: string; date_words: string | null; name: string; state: "happened" | "coming" | "missed"; question: string | null; what: string; rank: number; /** The company behind it, when its mark can be shown. */ maker: string | null; /** The signal that reports it. */ item_id: string | null };
+export type Stop = { key: string; month: string; words: string | null; coming: boolean; milestones: Milestone[]; /** An outlook was worked out for this month. */ update: boolean; /** A month without a milestone is named by a signal instead. */ signal?: { name: string; what: string }; /** How many signals the Signals page has for this month. */ signals: number };
 export type Move = { id: number; side: "services" | "crm"; company: string; what: string; why: string; publisher: string; date_words: string; url: string };
 export type Takeaway = { reader: Reader; sentence: string; action: string; figure: string; figure_meaning: string; source_line: string; theme_id: string };
 export type Radar = { areas: Area[]; themes: Theme[]; stops: Stop[]; today: number; takeaways: Takeaway[]; moves: Move[]; signals: RadarSignal[]; month: string; needed: number };
@@ -25,7 +25,7 @@ export function makeStops(milestones: Milestone[], updates: Set<string>, now: st
   const stops = new Map<string, Stop>();
   const stop = (month: string, words: string | null, coming: boolean) => {
     const key = `${month}${words ?? ""}${coming ? "+" : ""}`;
-    if (!stops.has(key)) stops.set(key, { key, month, words, coming, milestones: [], update: !coming && updates.has(month) });
+    if (!stops.has(key)) stops.set(key, { key, month, words, coming, milestones: [], update: !coming && updates.has(month), signals: 0 });
     return stops.get(key)!;
   };
   for (const month of [...updates, now]) if (month >= from && month <= now) stop(month, null, false);

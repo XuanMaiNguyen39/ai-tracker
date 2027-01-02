@@ -33,7 +33,7 @@ export async function getSignals(): Promise<SignalPage & { sample: boolean; area
         actions: Object.fromEntries((["consultant", "engineer", "student"] as const).flatMap((role) => { const words = i.texts?.[`action_${role}`] ?? (i.action_reader === role ? i.action : null); return words ? [[role, say(words)]] : []; })),
         for: backs.length ? backs : (i.sources ?? []).map((s: any) => ({ text: "Where we found it", publisher: s.publisher, date: null, url: s.url })),
         against: mine.filter((e) => e.direction === "contradicts").map(proof),
-        fresh, updated: !fresh && r?.month === month && i.first_seen < month,
+        month: i.month.slice(0, 7), fresh, updated: !fresh && r?.month === month && i.first_seen < month,
         rating: r?.final_level ? { ...r, level: r.final_level } : null,
       };
     });

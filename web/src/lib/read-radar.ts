@@ -16,6 +16,12 @@ export async function getRadar(): Promise<Radar | null> {
     const bare = stops.filter((s) => !s.coming && !s.milestones.length);
     const named = bare.length ? await rows<{ month: string; name: string; what: string }>("select distinct on (month) month, short_name as name, title as what from pilot.items where month = any($1) order by month, rating is null, event_date desc, id desc", [bare.map((s) => s.month)]) : [];
     for (const s of bare) s.signal = named.find((n) => n.month === s.month);
+    const items = await rows<{ id: string; month: string; short_name: string }>("select id, month, short_name from pilot.items where status <> 'archived'");
+    for (const s of stops) if (!s.coming) {
+      s.signals = items.filter((i) => i.month === s.month).length;
+      // An event recorded under a signal's own name is that signal.
+      for (const m of s.milestones) m.item_id = items.find((i) => i.id === m.item_id || (!m.item_id && i.month === s.month && `${i.short_name} `.startsWith(`${m.name} `)))?.id ?? null;
+    }
     return {
       month: issue.month, stops, today: stops.findIndex((s) => s.month === issue.month && !s.coming), needed: 5,
       areas: await rows<Area>("select * from pilot.areas order by sort_order"),

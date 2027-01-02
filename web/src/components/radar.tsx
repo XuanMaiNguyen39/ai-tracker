@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { angle, distance, EDGE, names, outlookAt, point, ringOf, RINGS, type Milestone, type Radar as Data, type Theme } from "../lib/radar.ts";
-import { fullDate, monthYear } from "../lib/words.ts";
+import { fullDate, monthName, monthYear } from "../lib/words.ts";
 import { Help } from "./help.tsx";
 import { LOGOS } from "./logos.ts";
 import { FirstMoment, useOpening } from "./motion.tsx";
@@ -82,7 +82,7 @@ export function Radar({ data, header, sky }: { data: Data; header: ReactNode; sk
         <div className="w fst">
           <div className="ro2"><p className="in">Big tech changes, and how likely they are</p>
             <button type="button" className="hwb nph" onClick={() => setHelping(true)}>How to read it</button>
-            <button type="button" className="xb rpl" aria-label={opening.done ? "Replay the opening" : "Skip the opening"} onClick={() => { if (opening.done) { setPlaying(false); opening.play(); } else opening.finish(); }}>
+            <button type="button" className="xb rpl" aria-label={opening.done ? "Replay the opening" : "Skip the opening"} onClick={() => { if (opening.done) { setPlaying(false); setChosen(null); opening.play(); } else opening.finish(); }}>
               <span className="nph">{opening.done ? "Replay the opening" : "Skip the opening"}</span><span className="ph">{opening.done ? "Replay" : "Skip the opening"}</span></button>
             <div className={playing ? "bar fade" : "bar"} role="group" aria-label="Show one area">
               {[{ id: null, name: "All themes" }, ...areas].map((a) => <button key={a.id} type="button" aria-pressed={area === a.id} style={{ borderColor: area === a.id ? "#fff" : "rgba(255,255,255,.26)" }} onClick={() => { setArea(a.id); if (a.id && theme && theme.area_id !== a.id) setChosen(null); }}>{a.id && <i style={{ background: COLOURS[a.id] }} />}{a.name}</button>)}
@@ -104,7 +104,7 @@ export function Radar({ data, header, sky }: { data: Data; header: ReactNode; sk
                       <button type="button" className="cls" onClick={() => setChosen(null)}>Close</button><p className="ar"><i style={{ background: COLOURS[theme.area_id] }} />{areas.find((a) => a.id === theme.area_id)!.name}</p>
                       <h2>{theme.short_name}</h2><p className="wt mu sm">{theme.meaning}</p><Chance theme={theme} needed={needed} />
                       <p className="pl">{theme.in_plain_words}</p>
-                      <div className="ac"><Link className="bt fst0" href={`/themes/${theme.id}`} prefetch={false}>Read the full story</Link><Link className="bt" href={`/signals?theme=${theme.id}`} prefetch={false}>See its signals</Link></div>
+                      <div className="ac"><Link className="bt fst0" href={`/themes/${theme.id}`} prefetch={false}>Read the full story</Link><Link className="ln" href={`/signals?theme=${theme.id}`} prefetch={false}>See its signals</Link></div>
                     </>
                   )}
                 </div>
@@ -155,7 +155,7 @@ export function Radar({ data, header, sky }: { data: Data; header: ReactNode; sk
           <section className={`plr dk ${on ? "" : "go "}${playing ? "run " : ""}${nothing(now) ? "shx " : ""}${stop % 2 ? "e1" : "e0"}`} id="tl" aria-label="Timeline">
             <div className="ctl"><button type="button" className="big" onClick={() => { if (playing) { setPlaying(false); setHeld(true); } else run(held ? stop : 0); }}><Icon size={24} d={playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z"} /><span>{playing ? "Pause" : held ? "Continue" : done ? "Play again" : "Start the timeline"}</span></button></div>
             <div className="trk" id="trk" ref={track}>
-              <div className="tri">
+              <div className="tri" style={{ "--n": stops.length } as CSSProperties}>
                 <input type="range" min={0} max={last} step={1} value={stop} aria-label="Month" aria-valuetext={now.words ?? monthYear(now.month)} onChange={(e) => go(Number(e.target.value))}
                   style={{ "--f": `${(stop / Math.max(1, last)) * 100}%`, "--n": stops.length } as CSSProperties} />
                 <div className="cols" style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}>
@@ -176,7 +176,7 @@ export function Radar({ data, header, sky }: { data: Data; header: ReactNode; sk
               <div><p className="sf">{on ? now.words ?? monthYear(now.month) : "Today"}</p>
                 <div className="ctl stpn"><button type="button" aria-label="Previous month" onClick={() => go(stop - 1)}><Icon size={18} d="M7 5h2.5v14H7zM19 5v14L10 12z" /></button><button type="button" aria-label="Next month" onClick={() => go(stop + 1)}><Icon size={18} d="M14.5 5H17v14h-2.5zM5 5l9 7-9 7z" /></button></div></div>
               {!on ? <p className="pr">Press Start to watch the year so far, and what we expect next.</p>
-                : <div className="xs"><p><b>{now.coming ? "What we expect" : "What happened"}</b>{now.milestones.map((m) => m.what).join(" ") || (now.signal ? `${now.signal.what.replace(/[.]$/, "")}.` : "The monthly update. No single event stood out.")}</p><p><b>On the radar</b>{words[0]}<small>{words[1]}</small></p></div>}
+                : <div className="xs"><p><b>{now.coming ? "What we expect" : "What happened"}{!now.coming && now.signals > 0 && <Link href={`/signals?month=${now.month.slice(0, 7)}`} prefetch={false}>See {monthName(now.month)}’s {now.signals === 1 ? "signal" : `${now.signals} signals`}</Link>}</b>{now.milestones.length ? <Told of={now.milestones} /> : (now.signal ? `${now.signal.what.replace(/[.]$/, "")}.` : "The monthly update. No single event stood out.")}</p><p><b>On the radar</b>{words[0]}<small>{words[1]}</small></p></div>}
             </div>
             <i className="pgb" aria-hidden="true" />
           </section>
@@ -210,6 +210,11 @@ function Chance({ theme, needed }: { theme: Theme; needed: number }) {
   if (!o?.enough) return <p className="big">Too early to say<small>{o?.independent ?? 0} of {needed} signals needed</small></p>;
   const change = o.percent - o.before, first = theme.outlooks.filter((x) => x.enough).length < 2;
   return <p className="big">{ringOf(o)}<small>{o.percent}% chance{change ? `, ${change > 0 ? "up" : "down"} from ${o.before}%` : first ? " it comes true" : ", no change"}</small></p>;
+}
+
+/** The month's main events. One that is also a signal leads to it, where its source is. */
+function Told({ of }: { of: Milestone[] }) {
+  return <>{of.slice(0, 3).map((m) => <span key={m.id}>{m.item_id ? <Link href={`/signals?signal=${m.item_id}`} prefetch={false}>{m.what}</Link> : m.what} </span>)}{of.length > 3 && `And ${of.length - 3} more.`}</>;
 }
 
 /** What a stop did to the dots: one or two plain sentences, and a small note. */

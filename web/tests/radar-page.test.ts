@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { angle, distance, EDGE, makeStops, names, outlookAt, RINGS, type Milestone, type Theme } from "../src/lib/radar.ts";
 
 const outlook = (month: string, percent: number) => ({ month, percent, before: percent, low: percent, high: percent, independent: 5, enough: true });
-const milestone = (month: string, state: Milestone["state"], more = {}) => ({ id: 1, theme_id: "a", month, date_words: null, name: "x", state, question: null, what: "x", rank: 1, ...more }) as Milestone;
+const milestone = (month: string, state: Milestone["state"], more = {}) => ({ id: 1, theme_id: "a", month, date_words: null, item_id: null, name: "x", state, question: null, what: "x", rank: 1, ...more }) as Milestone;
 
 test("a higher chance is always closer to the centre, inside its own ring", () => {
   for (let p = 16; p <= 90; p++) assert.ok(distance(p) < distance(p - 1));

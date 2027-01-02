@@ -38,7 +38,7 @@ export default async function Skills() {
           <details key={h.id} className="hrow" id={`h${n}`} open={!n}>
             <summary><h3>{h.name}</h3><p>{h.explanation}</p>{h.stressed.length ? <span className="now">Stressed by this month’s signals</span> : <span />}</summary>
             <div className="hin"><p className="ful">{h.full_name}</p>
-              <p className="str1">{h.stressed.length ? <><b>Stressed by this month’s signals:</b> {[...new Map(h.stressed.map((s) => [s.signal, `${s.signal} (${s.fact})`])).values()].join(", ")}.</> : "No signal stresses this yet."}</p>
+              <div className="str1">{h.stressed.length ? <Stressed by={h.stressed} /> : "No signal stresses this yet."}</div>
               <div className="hsb">{h.details.map((d) => (
                 <article key={d.id}><h4>{d.name}</h4><div>{d.figure && <p className="nu">{d.figure}</p>}<p>{d.found}</p></div><p><strong>First step:</strong> {d.first_step}</p><p className="evt" style={{ marginTop: "auto" }}><strong>{BASIS[d.basis].name}</strong> {BASIS[d.basis].what}</p></article>
               ))}</div></div>
@@ -82,6 +82,12 @@ export default async function Skills() {
     </Page>
   );
 }
+
+/** The first signal in full, then how many others say the same. */
+const Stressed = ({ by }: { by: SkillPage["human"][number]["stressed"] }) => {
+  const names = [...new Map(by.map((s) => [s.signal, s])).values()], [first, ...others] = names;
+  return <><b>Stressed by this month’s signals:</b> {first!.signal}. {first!.fact.replace(/[.]$/, "")}.{others.length > 0 && <details className="mo4"><summary>And {others.length} more</summary><ul>{others.map((s) => <li key={s.signal}>{s.signal}</li>)}</ul></details>}</>;
+};
 
 const Themes = ({ ids, themes, tones }: { ids: string[]; themes: SkillPage["themes"]; tones: Record<string, string> }) => <>{ids.map((id) => { const t = themes.find((x) => x.id === id); return t && <p key={id} className="kt"><i style={{ background: tones[t.area_id] }} /><span>{t.name}</span></p>; })}</>;
 /** Said only when there is something to watch for: an exam that is ending, or a check that is old or missing. */

@@ -92,7 +92,7 @@ export function SkillChart({ human, themes, technical: unsorted, links, header, 
     <div className="pb">
       <button type="button" className="nxb" onClick={() => step(1)}>Next path <span aria-hidden="true">→</span></button>
       <button type="button" className="skp" onClick={() => step(-1)}>Back</button>
-      <button type="button" className="skp" onClick={toggle}>{playing ? "Pause" : "Play all"}</button>
+      <button type="button" className="skp" onClick={toggle}>{playing ? "Pause paths" : "Play all"}</button>
       <div className="pbt" aria-live={playing ? "off" : "polite"}><b>Path {(n % paths.length) + 1} of {paths.length}{pick && <> <button type="button" className="ln" onClick={() => go(0, null)}>Show every path</button></>}</b><p>{says}</p></div>
     </div>
   );

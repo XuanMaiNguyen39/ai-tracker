@@ -20,10 +20,13 @@ import "../extra.css";
 export const metadata: Metadata = { title: "On My Radar" };
 
 const INK = { people: "#B8541C", business: "#3F56A6", technology: "#1E8562" } as const;
+/** A company's moves stay together, in the order its first one has. */
+const together = (moves: Move[]) => [...new Set(moves.map((m) => m.company))].flatMap((c) => moves.filter((m) => m.company === c));
 const SIDES: [Move["side"], string][] = [["services", "Professional services"], ["crm", "Salesforce and rivals"]];
 
-export default async function RadarPage() {
+export default async function RadarPage({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
   await requireOwner();
+  const { role } = await searchParams;
   const [data, all] = await Promise.all([getRadar(), getSignals()]);
   const header = <Header here="/radar" />;
   if (!data) return <div className="omr on-radar"><div className="pg"><main><section className="op a1 a2 a3 a4 a5 end">{header}<p className="w">No theme has been added yet.</p></section></main></div></div>;
@@ -69,7 +72,7 @@ export default async function RadarPage() {
         <Clouds up line />
         <section className="tks dk sec" id="tk"><Sky of="radar" part={1} />
           <svg className="rgs" viewBox="0 0 860 860" aria-hidden="true">{[110, 190, 270, 350, 429].map((r) => <circle key={r} cx="430" cy="430" r={r} fill="none" stroke="#2B3645" />)}</svg>
-          <div className="w"><Trail high={40} /><p className="cn">So what should you do about it?</p><h2>Takeaways</h2><p className="in">One thing to do this month, by role</p><Takeaways takeaways={data.takeaways} /></div>
+          <div className="w"><Trail high={40} /><p className="cn">So what should you do about it?</p><h2>Takeaways</h2><p className="in">One thing to do this month, by role</p><Takeaways takeaways={data.takeaways} first={role} /></div>
         </section>
         <Clouds line />
 
@@ -93,7 +96,7 @@ export default async function RadarPage() {
           {moves.length > 0 && <>
             <Trail high={140} /><p className="cn">And here is who is acting on it.</p><h2>Market moves</h2><p className="in">What consulting and CRM firms changed</p>
             <Trail kind="y" to={2} high={100} />
-            <div className="mv">{SIDES.map(([side, name]) => <div key={side} className="cd"><h3>{name}</h3><ul>{moves.filter((m) => m.side === side).map((m) => <li key={m.id}><p className="mu">{m.company}</p><p className="f">{m.what}</p><p>{m.why}</p><Outside className="ln sm mu" href={m.url}>{m.publisher}, {m.date_words}</Outside></li>)}</ul></div>)}</div>
+            <div className="mv">{SIDES.map(([side, name]) => <div key={side} className="cd"><h3>{name}</h3><ul>{together(moves.filter((m) => m.side === side)).map((m) => <li key={m.id}><p className="mu">{m.company}</p><p className="f">{m.what}</p><p>{m.why}</p><Outside className="ln sm mu" href={m.url}>{m.publisher}, {m.date_words}</Outside></li>)}</ul></div>)}</div>
           </>}
           <details style={{ marginTop: 40 }}><summary>Read the radar as a table</summary>
             <div style={{ overflowX: "auto" }} tabIndex={0} role="region" aria-label="The radar as a table"><table style={{ minWidth: 720 }}>

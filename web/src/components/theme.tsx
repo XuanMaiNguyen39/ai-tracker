@@ -11,7 +11,7 @@ import { FirstMoment, useOpening } from "./motion.tsx";
 
 const LIGHT: Record<string, string> = { people: "#EE9560", business: "#8FA2E6", technology: "#5CC09B" }, STRONG: Record<string, string> = { people: "#E87232", business: "#7086F2", technology: "#25A873" };
 export type Other = { id: string; area: string; x: number; y: number };
-type Props = { theme: Pick<ThemePage, "short_name" | "meaning" | "plain" | "area" | "place" | "chances" | "independent" | "needed" | "change">; use: string; areas: { id: string; name: string; sort_order: number }[]; /** The other themes that have a chance, as faint dots. */ others: Other[]; header: ReactNode; sky: ReactNode };
+type Props = { theme: Pick<ThemePage, "short_name" | "meaning" | "plain" | "area" | "place" | "chances" | "independent" | "needed" | "change">; use: string | null; areas: { id: string; name: string; sort_order: number }[]; /** The other themes that have a chance, as faint dots. */ others: Other[]; header: ReactNode; sky: ReactNode };
 
 export function ThemeTop({ theme: t, use, areas, others, header, sky }: Props) {
   const opening = useOpening("theme-opening", [200, 1700, 2900]);
@@ -29,7 +29,7 @@ export function ThemeTop({ theme: t, use, areas, others, header, sky }: Props) {
           <div>
             <Link className="bk" href="/radar" prefetch={false}>← Back to the radar</Link>
             <p className="ar" style={{ color: light }}><i style={{ background: strong }} />{t.area.name}</p><h1>{t.short_name}</h1><p className="in">{t.meaning}</p>
-            {now ? <div className="ch rv r1"><b>{now.percent}%</b><span>{ring(now.percent / 100)}<small>the chance our prediction comes true</small></span><span className="wd nph" style={{ flex: "none" }}>{use}<small>how widely used today</small></span></div>
+            {now ? <div className="ch rv r1"><b>{now.percent}%</b><span>{ring(now.percent / 100)}<small>the chance our prediction comes true</small></span>{use && <span className="wd nph" style={{ flex: "none" }}>{use}<small>how widely used today</small></span>}</div>
               : <div className="rv r1">
                 <div className="five" role="img" aria-label={`${t.independent} of the ${t.needed} signals it needs`}>{Array.from({ length: t.needed }, (_, n) => <i key={n} className={n < t.independent ? "f" : ""} style={{ borderColor: strong, ...(n < t.independent && { background: strong }) }} />)}</div>
                 <p className="te">Too early to say</p><p className="mu">It has {t.independent} of the {t.needed} independent signals it needs.</p>

@@ -1,7 +1,7 @@
 "use client";
 // "Try your own": the same seven parts, for the visitor's own idea. No AI is used, and nothing leaves the browser.
 import { useRef, useState, type ReactNode } from "react";
-import { affectedLine, ANGLE_WORDS, CHOICES, DROPS, filled, FITS, HINTS, isLate, keptOwn, someoneDidIt, summary, worstLine, written, type Angle, type Choice, type Own } from "../lib/ideas.ts";
+import { affectedLine, ANGLE_WORDS, CHOICES, DROPS, filled, FITS, HINTS, isLate, keptOwn, someoneDidIt, summary, withPlace, worstLine, written, type Angle, type Choice, type Own } from "../lib/ideas.ts";
 import { on } from "./ideas.tsx";
 
 export const PARTS = ["Question", "Place", "Four ways", "Drop", "Shape", "Weigh", "Proof"];
@@ -16,7 +16,7 @@ export function OwnIdea({ part, setPart, own, setOwn, choices, themes }: { part:
   const [theme, setTheme] = useState("");
   const [copied, setCopied] = useState<"" | "yes" | "no">("");
   const result = useRef<HTMLTextAreaElement>(null);
-  const change = (more: Own) => { setOwn({ ...own, ...more }); setCopied(""); };
+  const change = (more: Own) => { setOwn(withPlace(own, more)); setCopied(""); };
 
   const pills = (label: string, options: readonly string[], chosen: string | undefined, choose: (words: string) => void, fits: readonly string[] = []) => (
     <div className="sg7" role="group" aria-label={label}>{options.map((option) => {
@@ -107,7 +107,7 @@ export function OwnIdea({ part, setPart, own, setOwn, choices, themes }: { part:
             <Field title="How soon does it matter?">{pick("timing", "Timing")}<div role="status">{isLate(own) && <p className="wrn" style={{ borderLeft: "4px solid #EE9560", paddingLeft: 14 }}><strong>This one may arrive too late.</strong> The news will move on before you finish. Make it smaller, or choose another idea.</p>}</div><Hint>{HINTS.timing}</Hint></Field>
           </>}
           {part === 6 && <>
-            <Field title="Has anyone done it, and measured the result?">{pick("proof", "Proof")}{someoneDidIt(own) && box("whoDid", "Who did it", "Who, what changed, and the link, if you have it")}<Hint>{HINTS.proof}</Hint></Field>
+            <Field title="Has anyone done it, and measured the result?">{pick("proof", "Proof")}{someoneDidIt(own) && <div className="prf">{box("whoDid", "Who did it", "Who did it, if you know")}{box("changed", "What changed", "What changed, if you know")}{box("link", "Link", "A link to it, if you have one")}</div>}<Hint>{HINTS.proof}</Hint></Field>
             <Field title="What is the smallest test you could run?">{pick("test", "Tests")}{box("test", "Your first test")}<Hint>{HINTS.test}</Hint></Field>
           </>}
         </div></div>

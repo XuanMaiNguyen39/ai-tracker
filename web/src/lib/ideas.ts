@@ -91,12 +91,22 @@ export const HINTS = {
 export const FITS: Record<string, readonly string[]> = { Explain: ["Booklet", "Workshop", "Small website"], Track: ["Dashboard"], Automate: ["Prototype"], Challenge: ["Pitch deck", "Small website"] };
 export const DROPS = ["a free version exists", "the evidence points against it", "it would be guesswork", "merged with another idea"] as const;
 
-export type Own = Partial<Record<Exclude<keyof typeof CHOICES, "ask0" | "ask1"> | "signal" | "ask" | "affected" | "best_worst" | "whoDid", string>> & { drops?: Partial<Record<Angle, string>>; pick?: Angle };
+export type Own = Partial<Record<Exclude<keyof typeof CHOICES, "ask0" | "ask1"> | "signal" | "ask" | "affected" | "best_worst" | "whoDid" | "changed" | "link", string>> & { drops?: Partial<Record<Angle, string>>; pick?: Angle };
 export const lower = (s: string) => (s ? s[0]!.toLowerCase() + s.slice(1) : s);
 /** Puts the visitor's own place and industry into a choice. */
 export const filled = (words: string, own: Own) => words.replace("[place]", own.place || "your place").replace("[industry]", own.industry ? lower(own.industry) : "your industry");
 export const affectedLine = (who = "", help = "") => (who || help ? `Help ${who ? lower(who) : "people"} ${help ? lower(help) : "with this"}` : "");
 export const worstLine = (wrong = "", around = "") => (around ? around + (wrong ? `, in case ${lower(wrong)}` : "") : wrong ? `A way round this: ${lower(wrong)}` : "");
+/** A new place or industry also goes into any line that came from a choice. A line the visitor typed is left alone. */
+export function withPlace(own: Own, more: Own): Own {
+  const next = { ...own, ...more };
+  for (const [key, options] of Object.entries(CHOICES) as [keyof typeof CHOICES, readonly string[]][]) {
+    if (key === "ask0" || key === "ask1" || key in more || !own[key]) continue;
+    const from = options.find((o) => /\[(place|industry)\]/.test(o) && filled(o, own) === own[key]);
+    if (from) next[key] = filled(from, next);
+  }
+  return next;
+}
 export const written = (own: Own) => ANGLES.filter((a) => own[a]?.trim());
 export const keptOwn = (own: Own) => written(own).filter((a) => !own.drops?.[a]);
 export const isLate = (own: Own) => own.effort === "Several weeks" && own.timing === "Within 3 months";
@@ -113,7 +123,7 @@ export function summary(own: Own): string {
   for (const a of written(own)) { const why = own.drops?.[a]; add(ANGLE_WORDS[a].name, own[a] + (why ? ` (${why.startsWith("merged") ? "" : "dropped: "}${why})` : "")); }
   add("What it does", own.does); add("Form", own.form); add("Effort", own.effort); add("Timing", own.timing);
   if (isLate(own)) lines.push("Check: this may arrive too late.");
-  add("Proof", [own.proof, someoneDidIt(own) ? own.whoDid : ""].filter(Boolean).join(". "));
+  add("Proof", [own.proof, ...(someoneDidIt(own) ? [own.whoDid, own.changed, own.link] : [])].filter(Boolean).join(". "));
   add("First test", own.test);
   return lines.join("\n\n");
 }

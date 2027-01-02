@@ -1,7 +1,7 @@
 /** The order of our best guesses, and the visitor's own idea. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { affectedLine, filled, rankIdeas, summary, timingOf, worstLine } from "../src/lib/ideas.ts";
+import { affectedLine, CHOICES, filled, rankIdeas, summary, timingOf, withPlace, worstLine } from "../src/lib/ideas.ts";
 
 const idea = (name: string, points: number | null, count = 1, more = {}) => ({ name, outcome: "kept" as const, effort: "under_a_week" as const, timing: "this_year" as const, example_points: points, example_count: count, ...more });
 
@@ -25,4 +25,17 @@ test("Choices use the visitor's own place, and the summary leaves out what was n
   assert.equal(worstLine("A rule is broken", "A second check by a person"), "A second check by a person, in case a rule is broken");
   assert.equal(summary({}), "");
   assert.equal(summary({ affected: "Help students", drops: { affected: "it would be guesswork" }, pick: "affected" }), "Who is affected: Help students (dropped: it would be guesswork)");
+});
+
+test("A new place goes into a line that came from a choice, never into one the visitor typed", () => {
+  const choice = CHOICES.closer.find((c) => c.includes("[place]"))!;
+  const own = { place: "New Zealand", closer: filled(choice, { place: "New Zealand" }) };
+  assert.equal(withPlace(own, { place: "Australia" }).closer, filled(choice, { place: "Australia" }));
+  assert.equal(withPlace({ ...own, closer: "Only for New Zealand farms" }, { place: "Australia" }).closer, "Only for New Zealand farms");
+});
+
+test("Who did it, what changed and the link are kept only when someone has done it", () => {
+  const own = { whoDid: "Acme", changed: "Calls fell", link: "https://example.com/a" };
+  assert.match(summary({ ...own, proof: CHOICES.proof[0] }), /Acme\. Calls fell\. https:\/\/example\.com\/a/);
+  assert.doesNotMatch(summary({ ...own, proof: CHOICES.proof[3] }), /Acme/);
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RATING_RULES } from "../db/rating.ts";
-import { byImportance, chartLines, chartX, chartY, NARROW, placeDots, WIDE, type Judged } from "../src/lib/signals.ts";
+import { byImportance, chartLines, chartX, chartY, NARROW, placeDots, placeGroup, readView, WIDE, type Judged, type Signal } from "../src/lib/signals.ts";
 
 const signal = (id: string, rice: number, need_score: number, level: Judged["rating"]["level"] = "watch") => ({ id, name: `Signal ${id}`, kind: "opportunity", rating: { rice, need_score, level, impact: 1 } }) as unknown as Judged;
 
@@ -32,4 +32,23 @@ test("Dots with the same score stay apart, inside the chart and on their own sid
 test("Signals run from the most important: level, then RICE, then need", () => {
   const list = [signal("a", 2, 9), signal("b", 6, 6, "look_closer"), signal("c", 4, 7), signal("d", 4, 8), signal("e", 6, 8, "act_now")];
   assert.deepEqual(list.sort(byImportance).map((s) => s.id), ["e", "b", "d", "c", "a"]);
+});
+
+test("Only the most important dots are named, and no name crosses a line or covers the group", () => {
+  const many = Array.from({ length: 12 }, (_, n) => signal(String(n), 1 + (n % 6) * 1.7, 2 + (n * 5) % 8));
+  for (const c of [WIDE, NARROW]) {
+    const dots = placeDots(many, RATING_RULES, c, placeGroup(many, RATING_RULES, c));
+    assert.ok(dots.filter((d) => d.side).length <= 6 && dots.length === many.length);
+  }
+});
+
+test("The address brings back a view, ignores what it does not know, and a named month shows all time", () => {
+  const list = [{ id: "s1", month: "2026-12", fresh: true, functions: ["it"], industries: [], regions: ["EU"] }, { id: "s2", month: "2026-09", fresh: false, functions: [], industries: ["retail"], regions: [] }] as unknown as Signal[];
+  const read = (asked: Record<string, string | string[]>) => readView(asked, list, ["TH-0001"]);
+  assert.equal(read({}).all, false);
+  assert.deepEqual([read({ month: "2026-09" }).all, read({ month: "2026-09" }).filter.month], [true, "2026-09"]);
+  const shared = read({ role: "engineer", theme: "TH-0001", region: "EU", signal: "s2", view: "month" });
+  assert.deepEqual([shared.filter.role, shared.filter.theme, shared.filter.region, shared.signal, shared.all], ["engineer", "TH-0001", "EU", "s2", false]);
+  const wrong = read({ role: "king", theme: "x", signal: "s9", kind: ["risk", "rule"] });
+  assert.deepEqual([Object.values(wrong.filter).join(""), wrong.signal, wrong.all], ["", "", false]);
 });
