@@ -37,7 +37,7 @@ export type IdeaSignal = { id: string; name: string; kind: Kind | null; /** Its 
 type Link = string | null;
 export type BestIdea = {
   path_id: number; title: string; problem: string; who_pays: string; why_now: string; first_test: string; proves_it_wrong: string; ai_does: string[]; people_do: string[];
-  resources: { name: string; what: string; link: Link }[]; similar_example: { who: string; found: string; limits: string; link: string }; warning_case: { who: string; found: string; instead: string; link: string };
+  resources: { name: string; what: string; link: Link }[]; similar_example: { who: string; found: string; limits: string; link: string }; warning_case: { who: string; found: string; instead: string; link: string; /** A second source, when one does not cover both facts. */ news?: string };
   role_uses: Record<Reader, string>;
 };
 /** What the best guesses were chosen from: the new signals, and the ideas that came close. */

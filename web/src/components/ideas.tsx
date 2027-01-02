@@ -204,7 +204,7 @@ function Way({ b, drawn, lane, lanes, path, theme, says, others }: { b: BestIdea
           <div><h2>What you need</h2><p className="mu" style={under}>Tools, data and skills to start.</p><ul>{b.resources.map((r) => <li key={r.name}><strong>{r.name}</strong><p>{r.what}</p>{r.link && <Out to={r.link} as="ln sm">Open it</Out>}</li>)}</ul></div>
           <div><h2>Who has done this</h2><p className="mu" style={under}>The closest real example, and a warning.</p><ul>
             <li><strong>{b.similar_example.who}</strong><p>{b.similar_example.found}</p><p className="mu" style={then}>{b.similar_example.limits}</p><Out to={b.similar_example.link} as="ln sm">Read the source</Out></li>
-            <li><strong>A warning: {b.warning_case.who}</strong><p>{b.warning_case.found}</p><p className="mu" style={then}>What to do differently: {b.warning_case.instead}</p><Out to={b.warning_case.link} as="ln sm">Read the source</Out></li>
+            <li><strong>A warning: {b.warning_case.who}</strong><p>{b.warning_case.found}</p><p className="mu" style={then}>What to do differently: {b.warning_case.instead}</p><Out to={b.warning_case.link} as="ln sm">Read the source</Out>{b.warning_case.news && <> <Out to={b.warning_case.news} as="ln sm">Read the news report</Out></>}</li>
           </ul></div>
         </div>
         <div className="fst">

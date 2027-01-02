@@ -5,7 +5,7 @@ import { connect } from "../db/connect.ts";
 import type { NewIdeas, WayForward } from "../db/ideas.ts";
 import { migrate } from "../db/migrate.ts";
 import { loadSample } from "../db/sample.ts";
-import { moreIdeas } from "../pipeline/month.ts";
+import { corrected, moreIdeas } from "../pipeline/month.ts";
 import { affectedLine, CHOICES, filled, rankIdeas, summary, timingOf, withPlace, worstLine } from "../src/lib/ideas.ts";
 
 const idea = (name: string, points: number | null, count = 1, more = {}) => ({ name, outcome: "kept" as const, effort: "under_a_week" as const, timing: "this_year" as const, example_points: points, example_count: count, ...more });
@@ -78,5 +78,38 @@ test("New signals join a month's ideas: one steps aside, a stored idea gains pro
     assert.deepEqual(top.map((t) => [t.name, t.standing]), [["Newcomers first", "Stays first."], ["Handover map", "New here."], ["Decision register", null]]);
     assert.deepEqual((await db.query<{ title: string }>("select title from pilot.best_ideas order by rank")).rows.map((r) => r.title), ["Newcomers first", "Handover map", "Decision register"]);
     assert.deepEqual((await db.query<{ place: number | null }>("select place from pilot.idea_signals order by place")).rows.map((r) => r.place), [1, 2, 3, null]);
+  } finally { await close(); }
+});
+
+test("A correction withdraws the wrong evidence, replaces its texts and warning, and keeps the old records", async () => {
+  const { db, close } = await connect();
+  try {
+    await migrate(db);
+    await loadSample(db);
+    const rows = async (sql: string, values: unknown[] = []) => (await db.query<any>(sql, values)).rows;
+    const [old] = await rows("select e.id, e.item_id, e.source_id, e.published::text from pilot.evidence e where e.figure is not null and not exists (select from tracker.signal s where s.evidence_id = e.id) order by e.id limit 1");
+    const [way] = await rows("select d.id, d.title, d.issue_id::text as month from pilot.best_ideas b join tracker.idea d on d.id = b.id order by b.rank limit 1");
+    const [example] = await rows("select * from pilot.theme_examples order by id limit 1");
+    const now = { source_id: old.source_id, url: (await rows("select url from tracker.source where id = $1", [old.source_id]))[0].url, title: "Example results", published: old.published, figure: "53", unit: "million dollars", finding: "reported cost", passage: "Example" };
+    const warning = { who: "Example", found: "Its cost rose.", instead: "Measure first.", link: "https://example.com/results", news: "https://example.com/news" };
+    const given = {
+      evidence: [{ id: old.id, why: "It used the adjusted cost.", now, still: { ...now, figure: null, unit: null, finding: "people came back" } }], texts: [{ item: old.item_id, kind: "headline", body: `{{${old.id}}} spent` }], warnings: [{ idea: way.title, now: warning }],
+      examples: [{ theme: example.theme_id, name: example.name, why: "It was too high.", what: "The right words.", source: ["Example", "1 January 2027", "https://example.com/a"] as [string, string, string] }],
+    };
+    const ratings = await rows("select * from tracker.item_rating order by id"), outlooks = await rows("select * from tracker.outlook order by claim_id, issue_id");
+    await corrected(db, way.month, given, "2027-01-02");
+    assert.equal((await rows("select from pilot.evidence where id = $1", [old.id])).length, 0);
+    assert.deepEqual((await rows("select check_result from tracker.evidence where id = $1 order by revision", [old.id])).map((r) => r.check_result), ["passed", "failed"]);
+    const [text] = await rows("select texts ->> 'headline' as words from pilot.items where id = $1", [old.item_id]);
+    const [made] = await rows("select id, item_id from pilot.evidence where figure = '53' and finding = 'reported cost'");
+    assert.deepEqual([made.item_id, text.words], [old.item_id, `{{evidence:${made.id}.figure}} spent`]);
+    assert.equal((await rows("select from pilot.evidence where item_id = $1 and finding = 'people came back'", [old.item_id])).length, 1);
+    const [best] = await rows("select warning_case from pilot.best_ideas where title = $1", [way.title]);
+    assert.deepEqual(best.warning_case, warning);
+    assert.equal((await rows("select from tracker.idea where id = $1 and replaced_at is not null", [way.id])).length, 1);
+    assert.deepEqual((await rows("select what from pilot.theme_examples where theme_id = $1 and name = $2", [example.theme_id, example.name])).map((r) => r.what), ["The right words."]);
+    assert.deepEqual([await rows("select * from tracker.item_rating order by id"), await rows("select * from tracker.outlook order by claim_id, issue_id")], [ratings, outlooks], "no rating or chance changes");
+    const [counted] = await rows("select evidence_id as id from tracker.signal limit 1");
+    await assert.rejects(corrected(db, way.month, { evidence: [{ id: counted.id, why: "No.", now }] }, "2027-01-02"), /counted signal/);
   } finally { await close(); }
 });

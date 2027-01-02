@@ -1,7 +1,10 @@
 // Puts a month's new developments on the pages. The words are in private/online/<month>.json, which never leaves this Mac except into the private database.
 //   npm run month -- 2026-12 check    the checker reads every new sentence against its evidence. This spends Console credit, about a cent for each development
 //   npm run month -- 2026-12 ideas    bring new signals into the month's ideas and choose the best guesses again, from private/online/2026-12.ideas.json
+//   npm run month -- 2026-12 themes   new words for the theme pages, from private/online/theme-pages.json, and corrected facts from theme-fixes.json
+//   npm run month -- 2026-12 correct  correct records already on the pages, from private/online/corrections.json. Run each file once
 //   npm run month -- 2026-12 add      put them on the pages, all at once. It refuses any sentence the checker has not passed
+import { correct, type Corrections } from "../db/corrections.ts";
 import { addCases, type CaseFile, type Fix } from "../db/themes.ts";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -52,13 +55,17 @@ async function together(db: Db, work: () => Promise<void>): Promise<void> {
   try { await work(); await db.exec("commit"); } catch (error) { await db.exec("rollback"); throw error; }
 }
 
-/** Adds ideas to a month whose signals are already on the pages. */
-export const moreIdeas = (db: Db, month: string, ideas: NewIdeas, today: string) => together(db, async () => {
-  // A day has one record of the owner's own work, so a second job that day joins it.
+/** A day has one record of the owner's own work, so a second job that day joins it. */
+async function ownRun(db: Db, month: string, today: string, step: string): Promise<string> {
   const { rows: [same] } = await db.query<{ id: string }>("select id from run where kind = 'owner' and covers_month = $1 and started_on = $2", [month, today]);
-  const run = same?.id ?? (await add(db, "run", { kind: "owner", covers_month: month, started_on: today, cap_cents: 0, state: "finished", step: "Ideas compared with new signals" }));
-  await addIdeas(db, month, run, today, ideas);
-});
+  return same?.id ?? (await add(db, "run", { kind: "owner", covers_month: month, started_on: today, cap_cents: 0, state: "finished", step }));
+}
+
+/** Adds ideas to a month whose signals are already on the pages. */
+export const moreIdeas = (db: Db, month: string, ideas: NewIdeas, today: string) => together(db, async () => addIdeas(db, month, await ownRun(db, month, today, "Ideas compared with new signals"), today, ideas));
+
+/** Corrects records already on the pages, and keeps the old ones. */
+export const corrected = (db: Db, month: string, given: Corrections, today: string) => together(db, async () => correct(db, month, await ownRun(db, month, today, "Records corrected"), today, given));
 
 /** Puts new words on the theme pages. The latest words show, and the earlier ones are kept. */
 export const newCases = (db: Db, file: CaseFile, fixes: Fix[], today: string) => together(db, async () => { await addCases(db, today, file, fixes); });
@@ -66,7 +73,7 @@ export const newCases = (db: Db, file: CaseFile, fixes: Fix[], today: string) =>
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const [month, what] = process.argv.slice(2);
-    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(month ?? "") || !["check", "add", "ideas", "themes"].includes(what ?? "")) throw new Error("Give a month and what to do, like: 2026-12 check");
+    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(month ?? "") || !["check", "add", "ideas", "themes", "correct"].includes(what ?? "")) throw new Error("Give a month and what to do, like: 2026-12 check");
     if (!process.env.DATABASE_URL) throw new Error("The online database is not linked on this Mac");
     const file = (name: string) => new URL(`../../private/online/${name}.json`, import.meta.url);
     const load = (name: string) => JSON.parse(readFileSync(file(name), "utf8"));
@@ -85,6 +92,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       } else if (what === "themes") {
         await withRole(db, "owner", () => newCases(db, load("theme-pages"), load("theme-fixes"), today));
         console.log("Done. The theme pages have their new words");
+      } else if (what === "correct") {
+        await withRole(db, "pipeline", () => corrected(db, `${month}-01`, load("corrections"), today));
+        console.log("Done. The records are corrected");
       } else {
         const r = await withRole(db, "pipeline", () => addMonth(db, given, passed, today));
         console.log(`Done. ${r.signals} signals are on the pages, and ${r.listed} of them came off the desk with corrected words`);
