@@ -441,18 +441,20 @@ test("The menu is the same on every page: its place, gaps and colours, with the 
   const seen: Record<number, string[]> = {};
   for (const path of ["/radar", "/signals", "/ideas", "/skills", "/desk", "/desk/sources"]) {
     await page.goto(new URL(path, page.url()).href, { waitUntil: "load" });
-    for (const width of [390, 834, 901, 1030, 1100, 1279, 1280, 1335, 1336, 1366, 1440, 1920]) {
+    for (const width of [390, 600, 834, 901, 1030, 1100, 1170, 1181, 1279, 1280, 1336, 1366, 1440, 1920]) {
       await page.setViewportSize({ width, height: 820 });
       await page.waitForTimeout(100);
-      const { menu, gap } = await page.evaluate(() => {
+      const { menu, gap, words } = await page.evaluate(() => {
         const links = [...document.querySelectorAll("header nav a")], box = (e: Element) => e.getBoundingClientRect(), look = (e: Element) => getComputedStyle(e);
         const button = document.querySelector(".pmb"), small = links[0]!.querySelector("small")!;
         return {
           menu: JSON.stringify([links.map((a) => [box(a).left, box(a).top, box(a).height].map(Math.round)), look(small).color, look(small).display, look(links[0]!.querySelector("span")!).color, look(document.querySelector("header nav [aria-current]")!).borderBottomColor]),
+          words: links.every((a) => { const s = a.querySelector("small")!; return s.checkVisibility() && box(s).height < 25 && parseFloat(look(s).fontSize) >= 14; }),
           gap: button ? Math.round(box(links[0]!).left - box(button).right) : null,
         };
       });
       (seen[width] ??= []).push(menu);
+      assert.equal(words, width >= 600, `${path} at ${width}: the descriptions show in full wherever they fit on one line`);
       if (gap !== null && width > 900) assert.ok(gap >= 14 && gap <= 20, `${path} at ${width}: the button is ${gap} from the menu`);
     }
   }
