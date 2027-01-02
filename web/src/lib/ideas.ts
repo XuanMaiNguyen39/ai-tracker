@@ -31,7 +31,7 @@ export type PathIdea = {
   id: number; item_id: string; angle: Angle; saw: string; saw_link: string | null; name: string; says: string;
   outcome: Outcome; reason: Reason | null; outcome_note: string | null; free_checked_on: string | null; free_link: string | null;
   does: Does | null; form: string | null; effort: Effort | null; timing: Timing | null;
-  example_note: string | null; example_points: number | null; example_count: number; rank: number | null;
+  example_note: string | null; example_points: number | null; example_count: number; rank: number | null; /** Why a best guess stays, moves or is new. */ standing: string | null;
 };
 export type IdeaSignal = { id: string; name: string; kind: Kind | null; /** Its level, in words. */ level: string; hollow: boolean; theme: string; question: string; ideas: PathIdea[] };
 type Link = string | null;
@@ -40,6 +40,8 @@ export type BestIdea = {
   resources: { name: string; what: string; link: Link }[]; similar_example: { who: string; found: string; limits: string; link: string }; warning_case: { who: string; found: string; instead: string; link: string };
   role_uses: Record<Reader, string>;
 };
+/** What the best guesses were chosen from: the new signals, and the ideas that came close. */
+export type Compared = { total: number; signals: number; fresh: string[]; close: { name: string; signal: string; points: number }[]; aside: { name: string; why: string }[] };
 /** One line in the list a visitor starts their own idea from. */
 export type Choice = { id: string; name: string; fact: string; kind: Kind | null; level: string; theme: string };
 

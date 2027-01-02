@@ -1,5 +1,6 @@
 // Puts a month's new developments on the pages. The words are in private/online/<month>.json, which never leaves this Mac except into the private database.
 //   npm run month -- 2026-12 check    the checker reads every new sentence against its evidence. This spends Console credit, about a cent for each development
+//   npm run month -- 2026-12 ideas    bring new signals into the month's ideas and choose the best guesses again, from private/online/2026-12.ideas.json
 //   npm run month -- 2026-12 add      put them on the pages, all at once. It refuses any sentence the checker has not passed
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -9,6 +10,8 @@ import { Purse, run, settings, sideBySide, type Platform } from "../agents/sessi
 import { withRole } from "../collector/collect.ts";
 import { connect } from "../db/connect.ts";
 import type { Db } from "../db/migrate.ts";
+import { add } from "../db/fill.ts";
+import { addIdeas, type NewIdeas } from "../db/ideas.ts";
 import { addMonth, sentences, type NewMonth, type Passed } from "../db/month.ts";
 import { allowance } from "./research.ts";
 
@@ -42,13 +45,29 @@ export async function checkMonth(db: Db, given: NewMonth, passed: Passed, platfo
   return { passed: done, refused, cents: purse.spent };
 }
 
+/** Adds ideas to a month whose signals are already on the pages, all at once or not at all. */
+export async function moreIdeas(db: Db, month: string, ideas: NewIdeas, today: string): Promise<void> {
+  await db.exec("begin; set local search_path = tracker");
+  try {
+    // A day has one record of the owner's own work, so a second job that day joins it.
+    const { rows: [same] } = await db.query<{ id: string }>("select id from run where kind = 'owner' and covers_month = $1 and started_on = $2", [month, today]);
+    const run = same?.id ?? (await add(db, "run", { kind: "owner", covers_month: month, started_on: today, cap_cents: 0, state: "finished", step: "Ideas compared with new signals" }));
+    await addIdeas(db, month, run, today, ideas);
+    await db.exec("commit");
+  } catch (error) {
+    await db.exec("rollback");
+    throw error;
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const [month, what] = process.argv.slice(2);
-    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(month ?? "") || !["check", "add"].includes(what ?? "")) throw new Error("Give a month and what to do, like: 2026-12 check");
+    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(month ?? "") || !["check", "add", "ideas"].includes(what ?? "")) throw new Error("Give a month and what to do, like: 2026-12 check");
     if (!process.env.DATABASE_URL) throw new Error("The online database is not linked on this Mac");
     const file = (name: string) => new URL(`../../private/online/${name}.json`, import.meta.url);
     const load = (name: string) => JSON.parse(readFileSync(file(name), "utf8"));
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Auckland" }).format(new Date());
     const given: NewMonth = load(month!), passed: Passed = existsSync(file(`${month}.passed`)) ? load(`${month}.passed`) : {};
     const { db, close } = await connect(process.env.DATABASE_URL);
     try {
@@ -57,8 +76,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         const r = await withRole(db, "pipeline", () => checkMonth(db, given, passed, platform, 200));
         writeFileSync(file(`${month}.passed`), JSON.stringify(r.passed, null, 1));
         console.log(`${r.refused.length ? `Not passed:\n- ${r.refused.join("\n- ")}` : "Every sentence passed."}\nCost $${(r.cents / 100).toFixed(2)}`);
+      } else if (what === "ideas") {
+        await withRole(db, "pipeline", () => moreIdeas(db, `${month}-01`, load(`${month}.ideas`), today));
+        console.log("Done. The ideas were compared again");
       } else {
-        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Auckland" }).format(new Date());
         const r = await withRole(db, "pipeline", () => addMonth(db, given, passed, today));
         console.log(`Done. ${r.signals} signals are on the pages, and ${r.listed} of them came off the desk with corrected words`);
       }

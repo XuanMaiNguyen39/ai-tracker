@@ -1,13 +1,13 @@
 "use client";
 // The Ideas page: the opening, the seven steps, and the way forward for the idea a visitor chooses.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ANGLE_WORDS, ANGLES, DOES, EFFORT, TIMING, lower, type BestIdea, type Choice, type Does, type Effort, type IdeaSignal, type Own, type PathIdea, type Timing } from "../lib/ideas.ts";
+import { ANGLE_WORDS, ANGLES, DOES, EFFORT, TIMING, lower, type BestIdea, type Choice, type Compared, type Does, type Effort, type IdeaSignal, type Own, type PathIdea, type Timing } from "../lib/ideas.ts";
 import type { Kind } from "../lib/rating.ts";
 import { count, fullDate, list } from "../lib/words.ts";
 import { FirstMoment, calm, useOpening } from "./motion.tsx";
 import { OwnIdea, PARTS } from "./own-idea.tsx";
 
-type Props = { sample: boolean; signals: IdeaSignal[]; best: BestIdea[]; choices: Choice[]; themes: string[]; header: ReactNode; sky: ReactNode; clouds: ReactNode; /** The tangled lines of news. */ tangle: ReactNode; /** From the address, so each step can be linked to. */ step: number };
+type Props = { sample: boolean; signals: IdeaSignal[]; best: BestIdea[]; compared: Compared; choices: Choice[]; themes: string[]; header: ReactNode; sky: ReactNode; clouds: ReactNode; /** The tangled lines of news. */ tangle: ReactNode; /** From the address, so each step can be linked to. */ step: number };
 export const STEPS = [["Signal", "Start with a signal", "Pick a change worth asking about"], ["Four ways", "Look four ways", "One change can lead to many ideas"], ["Drop", "Drop the weak ones", "Leave out ideas that will not hold up"], ["Shape", "Shape it", "Decide what it does and its form"],
   ["Weigh", "Weigh it", "How much work, and how soon it matters"], ["Best guess", "Our best guess", "Not the only answer, but where we’d start"], ["Your own", "Try your own", "Use the same steps on your own idea"]] as const;
 const HINT = ["Click any signal to follow it.", "Click a way of looking, or switch to another signal.", "The green outline marks the idea you were just reading.", "", "", "Choose an idea to see it in full.", ""];
@@ -21,7 +21,7 @@ export const on = (yes: boolean) => ({ className: yes ? "on" : "", "aria-pressed
 const More = ({ title, children }: { title: string; children: ReactNode }) => <details className="xp ov"><summary>{title}</summary><p>{children}</p></details>;
 const Out = ({ to, children, as, style }: { to: string; children: ReactNode; as?: string; style?: CSSProperties }) => <a href={to} rel="noreferrer" className={as} style={style}>{children}</a>;
 
-export function Ideas({ sample, signals, best, choices, themes, header, sky, clouds, tangle, step: first }: Props) {
+export function Ideas({ sample, signals, best, compared, choices, themes, header, sky, clouds, tangle, step: first }: Props) {
   const opening = useOpening("ideas-opening", [1500, 3900], first > 0);
   const [step, setStep] = useState(first);
   const [part, setPart] = useState(0);
@@ -152,12 +152,12 @@ export function Ideas({ sample, signals, best, choices, themes, header, sky, clo
                 <p style={{ marginTop: 20, fontSize: 18 }}>{late.length ? <><strong>{list(late.map((i) => i.name))} {late.length === 1 ? "was" : "were"} ruled out,</strong> because the news will move on first.</> : <><strong>Nothing was ruled out this time,</strong> because {standing.some((i) => i.timing === "soon") ? "no idea was both slow to make and about to be old news" : `all ${lower(count(signals.length))} signals move slowly`}.</>}</p>
               </>}
 
-              {step === 6 && <>{head(6, <More title="How we score it">The value score says how strongly the best real example of the same kind of idea proved its value, out of 100. It judges that example, not the idea itself, and the scores are our judgement. An idea with evidence of the problem only does not count. You could fairly choose differently.</More>)}
+              {step === 6 && <>{head(6, <><More title="How we score it">The value score says how strongly the best real example of the same kind of idea proved its value, out of 100. It judges that example, not the idea itself, and the scores are our judgement. An idea with evidence of the problem only does not count. You could fairly choose differently.</More>{compared.fresh.length > 0 && <More title="What we compared">We compared {compared.total} ideas from {lower(count(compared.signals))} signals. New this time: {list(compared.fresh)}.{compared.close.length > 0 && <> Close behind: {list(compared.close.map((c) => `${c.name} (${c.points})`))}.</>}{compared.aside.length > 0 && <><br /><br /><b>No longer shown:</b></>}{compared.aside.map((a) => <span key={a.name}><br />{a.name}. {a.why}</span>)}</More>}</>)}
                 {best.length < 3 && <p style={{ marginBottom: 14 }}>{best.length ? `Only ${lower(count(best.length))} ${best.length === 1 ? "idea" : "ideas"} had real proof this time.` : "No idea had real proof this time."}</p>}
                 <div className="r6">{best.map((b, n) => { const i = pathOf(b); return (
                   <div key={b.path_id} className="ln6">
                     {[["Signal", signalOf(i).name], ["Way of looking", ANGLE_WORDS[i.angle].name], ["Shape", shape(i)], ["Work and timing", work(i)]].map(([label, words]) => <div key={label} className="s6"><small>{label}</small>{words}</div>)}
-                    <div className="f6"><div>{n === 0 && <p className="tp6">Strongest proof</p>}<h3>{b.title}</h3></div><p className="sc6">{i.example_points}<small>value score, out of 100</small></p><p>{i.example_note}</p><button type="button" className="bt" aria-pressed={chosen === b.path_id} onClick={() => choose(b.path_id)}>{chosen === b.path_id ? "Chosen, see below" : "Choose this idea"}</button></div>
+                    <div className="f6"><div>{n === 0 && <p className="tp6">Strongest proof</p>}<h3>{b.title}</h3></div><p className="sc6">{i.example_points}<small>value score, out of 100</small></p><p>{i.example_note}{i.standing && <strong className="st6">{i.standing}</strong>}</p><button type="button" className="bt" aria-pressed={chosen === b.path_id} onClick={() => choose(b.path_id)}>{chosen === b.path_id ? "Chosen, see below" : "Choose this idea"}</button></div>
                   </div>
                 ); })}</div>
               </>}

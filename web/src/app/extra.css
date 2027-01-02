@@ -179,7 +179,7 @@ html { --vh: 100svh; }
 .on-radar .pg .op.a1:not(.a2) .sto .c3 { animation: foc 3s 5.2s cubic-bezier(.3,0,.2,1) both; }
 /* Shooting stars stay faint, and words keep a little dark round them, so a star fades out behind them. */
 .omr .mts { opacity: .6; }
-.omr:not(.on-desk) :has(> .sky) :is(h1, .hd, .in, .stp, .cnt), .on-radar .pg :is(.lb, .iv), .on-signals .pg .lead :is(p, strong, small), .on-ideas .pg :is(.sto, .idn), .on-theme .pg .op1 :is(.ch, .pl) { text-shadow: 0 0 3px #0E141D, 0 0 6px #0E141D, 0 0 10px #0E141D; }
+.omr:not(.on-desk) :has(> .sky) :is(h1, .hd, .in, .stp, .cnt):not(.sheet *), .on-radar .pg :is(.lb, .iv), .on-signals .pg .lead :is(p, strong, small), .on-ideas .pg :is(.sto, .idn), .on-theme .pg .op1 :is(.ch, .pl) { text-shadow: 0 0 3px #0E141D, 0 0 6px #0E141D, 0 0 10px #0E141D; }
 
 /* Signals. A name above or below its dot may slide to one side. */
 .on-signals .pg .sd:is(.T, .B) span { left: calc(50% + var(--q)); }
@@ -229,3 +229,22 @@ html { --vh: 100svh; }
 
 /* Between a tablet and a small laptop, the menu keeps to one line */
 @media (min-width: 901px) and (max-width: 1000px) { .omr header nav small { display: none; } }
+
+/* Ideas, step 6. Why each best guess is there, and what it was compared with. */
+.on-ideas .pg .f6 .st6 { display: block; margin-top: 4px; color: #17694D; }
+@media (min-width: 1101px) { .on-ideas .pg .f6 { padding-top: 9px; padding-bottom: 9px; row-gap: 0; } .on-ideas .pg .r6 { gap: 10px; } .on-ideas .pg .f6 .st6 { margin-top: 2px; } }
+
+/* Radar, narrow windows: the filters take a second line, and the months share the width, so none is cut off. */
+@media (min-width: 901px) and (max-width: 1000px) {
+  .on-radar .pg .ro2 { flex-wrap: wrap; row-gap: 6px; }
+  .on-radar .pg .bar { margin-left: 0; flex-basis: 100%; }
+  .on-radar .pg .tri { min-width: 0; }
+  .on-radar .pg .mb { padding: 0 3px; gap: 3px; font-size: 12px; }
+  .on-radar .pg .lb { font-size: 12.5px !important; }
+}
+
+/* Skills keeps the line under its title wherever the menu has no room for its descriptions. */
+@media (max-width: 1000px) { .on-skills .pg .sk1 .tp .in { display: block; white-space: normal; font-size: 16px; } }
+
+/* Ideas, step 6 has two notes side by side. Where the second one wraps, both open under the title instead of off the page. */
+@media (max-width: 1000px) { .on-ideas .pg .sh { position: relative; } .on-ideas .pg .sh .ov { position: static; } .on-ideas .pg .sh .ov[open] p { left: 0; right: auto; top: 100%; width: min(440px, 100%); } }

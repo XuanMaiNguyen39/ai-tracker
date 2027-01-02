@@ -940,3 +940,20 @@ test("A theme's page works without JavaScript, and an unknown theme is not found
   for (const [site, id] of [["sample", "TH-9999"], ["empty", "TH-0001"]] as const) assert.equal((await context.request.get(`http://localhost:${PORTS[site]}/themes/${id}`)).status(), 404);
   await context.close();
 });
+
+test("In a narrow window the radar's filters and months all show, Skills keeps its line, and white cards have no dark glow", async () => {
+  const page = await open("/radar", { view: { width: 905, height: 700 } });
+  const skip = page.getByRole("button", { name: "Skip the opening" });
+  if (await skip.isVisible()) await skip.click();
+  await page.waitForTimeout(1500);
+  for (const what of [".bar button", ".col"]) for (const box of await page.locator(what).evaluateAll((all) => all.map((e) => e.getBoundingClientRect().right))) assert.ok(box <= 905, `${what} ends at ${box}`);
+  assert.ok(await page.locator("#trk").evaluate((e) => e.scrollWidth <= e.clientWidth + 1), "no month is hidden");
+  for (const width of [390, 834, 905]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto(new URL("/skills", page.url()).href);
+    assert.ok(await page.getByText("What to learn next, and why").isVisible(), `Skills at ${width}`);
+  }
+  await page.goto(new URL("/desk/sources", page.url()).href);
+  assert.equal(await page.locator(".sheet .in").first().evaluate((e) => getComputedStyle(e).textShadow), "none");
+  await page.context().close();
+});
