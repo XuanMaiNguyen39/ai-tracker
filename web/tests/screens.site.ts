@@ -436,6 +436,30 @@ test("The menu keeps one height from page to page, and no page is wider than a m
   }
 });
 
+test("The menu is the same on every page: its place, gaps and colours, with the motion button right beside it", async () => {
+  const page = await radar({ width: 1440, height: 820 });
+  const seen: Record<number, string[]> = {};
+  for (const path of ["/radar", "/signals", "/ideas", "/skills", "/desk", "/desk/sources"]) {
+    await page.goto(new URL(path, page.url()).href, { waitUntil: "load" });
+    for (const width of [390, 834, 901, 1030, 1100, 1279, 1280, 1335, 1336, 1366, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 820 });
+      await page.waitForTimeout(100);
+      const { menu, gap } = await page.evaluate(() => {
+        const links = [...document.querySelectorAll("header nav a")], box = (e: Element) => e.getBoundingClientRect(), look = (e: Element) => getComputedStyle(e);
+        const button = document.querySelector(".pmb"), small = links[0]!.querySelector("small")!;
+        return {
+          menu: JSON.stringify([links.map((a) => [box(a).left, box(a).top, box(a).height].map(Math.round)), look(small).color, look(small).display, look(links[0]!.querySelector("span")!).color, look(document.querySelector("header nav [aria-current]")!).borderBottomColor]),
+          gap: button ? Math.round(box(links[0]!).left - box(button).right) : null,
+        };
+      });
+      (seen[width] ??= []).push(menu);
+      if (gap !== null && width > 900) assert.ok(gap >= 14 && gap <= 20, `${path} at ${width}: the button is ${gap} from the menu`);
+    }
+  }
+  for (const [width, menus] of Object.entries(seen)) assert.equal(new Set(menus).size, 1, `at ${width}: ${[...new Set(menus)].join(" or ")}`);
+  await page.context().close();
+});
+
 test("The radar opening draws its stars and rings in one picture, and Ping always has both eyes and its dot", async () => {
   const page = await open("/radar");
   await page.locator(".op.a2:not(.end)").waitFor({ timeout: 14000 });

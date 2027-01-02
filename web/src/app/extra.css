@@ -61,16 +61,22 @@ html { --vh: 100svh; }
 /* The size the design shows these tags at. */
 .on-signals .tg2 strong { font-size: 15px; line-height: 1.35; }
 
-/* The menu has one more page than the design, Desk. The first entry starts further left by exactly the width Desk adds, so the motion
-   button and every other part of the header stay where the design has them. */
-@media (min-width: 1151px) { .omr nav a:first-child { margin-left: -70px; } .omr nav small { white-space: nowrap; } }
-@media (min-width: 1070px) and (max-width: 1150px) { .omr nav { gap: 20px; } .omr nav a:first-child { margin-left: -18px; } .omr nav small { white-space: nowrap; } }
-/* At these widths the design's own button would touch the big logo of the Radar page, so it keeps a small gap. */
-@media (min-width: 1241px) and (max-width: 1365px) { .on-radar .op .pmb { margin-left: 50px; } }
-@media (min-width: 1280px) and (max-width: 1335px) { .on-radar .op nav { gap: 20px; } }
-@media (min-width: 1241px) and (max-width: 1279px) { .on-radar .op nav small { display: none; } }
-@media (min-width: 901px) and (max-width: 1069px) { .on-radar .op nav { gap: 20px; } .on-radar .op .pmb { margin-left: 50px; margin-right: 0; } }
-@media (min-width: 901px) and (max-width: 1030px) { .on-radar .op .pmb span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* One menu on every page: the same names, gaps, colours and place, so nothing moves from page to page. The motion button sits right beside it. */
+.omr .pg .hd nav a[aria-current] { border-color: #F3F1E8; }
+.omr .pg .hd nav span { color: #F3F1E8; }
+.omr .pg .hd nav small { color: #B4BCC8 !important; }
+@media (min-width: 901px) {
+  .omr .pg .hd nav { gap: 34px; margin-left: auto; flex: none; }
+  .omr .pg .hd nav a { padding: 4px 0; }
+  .omr .pg .hd nav small { white-space: nowrap; }
+  .omr .pg .hd .pmb { margin-left: auto; margin-right: -24px; }
+}
+@media (min-width: 901px) and (max-width: 1335px) { .omr .pg .hd nav { gap: 20px; } }
+@media (min-width: 901px) and (max-width: 1279px) { .omr .pg .hd nav small { display: none; } }
+@media (max-width: 900px) { .omr .pg .hd .pmb { top: 12px; width: 40px; min-height: 40px; padding: 0; justify-content: center; border: 1px solid rgba(255, 255, 255, .26); border-radius: 50%; } }
+@media (max-width: 1030px) { .omr .pg .hd .pmb span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* With the button there, the button takes the free space. Without it, the menu does. */
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) { .omr .pg .hd .pmb + nav { margin-left: 0; } }
 
 /* The third list on a theme page. */
 .g2 + .also { margin-top: 32px; }
@@ -227,9 +233,6 @@ html { --vh: 100svh; }
 .on-radar .asks .rd > :is(.disc, .fld, .nms, .lbs), .on-radar .asks .cnr { opacity: 0; visibility: hidden; }
 @media (max-width: 900px) { .on-radar .pg .rgt { position: relative; } .on-radar .pg .rgt:not(.asks) { position: static; } .on-radar .pg .tzr { inset: 10px 0 0; } .on-radar .pg .tzr .q { font-size: clamp(26px, 7vw, 38px); } }
 
-/* Between a tablet and a small laptop, the menu keeps to one line */
-@media (min-width: 901px) and (max-width: 1000px) { .omr header nav small { display: none; } }
-
 /* Ideas, step 6. Why each best guess is there, and what it was compared with. */
 .on-ideas .pg .f6 .st6 { display: block; margin-top: 4px; color: #17694D; }
 @media (min-width: 1101px) { .on-ideas .pg .f6 { padding-top: 9px; padding-bottom: 9px; row-gap: 0; } .on-ideas .pg .r6 { gap: 10px; } .on-ideas .pg .f6 .st6 { margin-top: 2px; } }
@@ -244,7 +247,7 @@ html { --vh: 100svh; }
 }
 
 /* Skills keeps the line under its title wherever the menu has no room for its descriptions. */
-@media (max-width: 1000px) { .on-skills .pg .sk1 .tp .in { display: block; white-space: normal; font-size: 16px; } }
+@media (max-width: 1279px) { .on-skills .pg .sk1 .tp .in { display: block; white-space: normal; font-size: 16px; } }
 
 /* Ideas, step 6 has two notes side by side. Where the second one wraps, both open under the title instead of off the page. */
 @media (max-width: 1000px) { .on-ideas .pg .sh { position: relative; } .on-ideas .pg .sh .ov { position: static; } .on-ideas .pg .sh .ov[open] p { left: 0; right: auto; top: 100%; width: min(440px, 100%); } }
