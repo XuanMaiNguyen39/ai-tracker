@@ -218,5 +218,14 @@ html { --vh: 100svh; }
 }
 
 /* Signals. Where the chart is drawn smaller than its full size, its dots and names shrink with it, so a name stays clear of the next dot. */
-@media (min-width: 701px) and (max-width: 800px), (min-width: 901px) and (max-width: 1140px) { .on-signals .pg .sd { scale: .84; } .on-signals .pg .sd span { font-size: 15px; letter-spacing: -.01em; } }
+@media (min-width: 701px) and (max-width: 1140px) { .on-signals .pg .sd { scale: .84; } .on-signals .pg .sd span { font-size: 15px; letter-spacing: -.01em; } }
 @media (min-width: 901px) and (max-width: 1000px) { .on-signals .pg .sd:not(.on):not(:hover):not(:focus-visible) span { opacity: 0; } .on-signals .pg .sd { scale: .78; } }
+
+/* Radar. A future month asks its question over the whole right-hand side. What stands under it goes, for the eye and for the keyboard. */
+.on-radar .pg .tzr { inset: 0; padding: 20px clamp(16px, 4%, 50px); }
+.on-radar .rd > :is(.disc, .fld, .nms, .lbs) { transition: opacity .6s, visibility .6s; }
+.on-radar .asks .rd > :is(.disc, .fld, .nms, .lbs), .on-radar .asks .cnr { opacity: 0; visibility: hidden; }
+@media (max-width: 900px) { .on-radar .pg .rgt { position: relative; } .on-radar .pg .rgt:not(.asks) { position: static; } .on-radar .pg .tzr { inset: 10px 0 0; } .on-radar .pg .tzr .q { font-size: clamp(26px, 7vw, 38px); } }
+
+/* Between a tablet and a small laptop, the menu keeps to one line */
+@media (min-width: 901px) and (max-width: 1000px) { .omr header nav small { display: none; } }

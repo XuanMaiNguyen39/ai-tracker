@@ -478,6 +478,28 @@ test("No name on the signal chart covers another dot, whichever signal is chosen
   }
 });
 
+test("A future month's question covers the whole radar, with nothing left showing or in reach under it", async () => {
+  for (const [width, height] of [[390, 844], [834, 685], [1024, 768], [1366, 768], [1440, 900]] as const) {
+    const page = await open("/radar", { view: { width, height } });
+    const skip = page.getByRole("button", { name: "Skip the opening" });
+    if (await skip.count()) await skip.click().catch(() => {});
+    const month = page.getByRole("slider", { name: "Month" }), last = Number(await month.getAttribute("max"));
+    await month.fill(String(last));
+    await page.locator(".asks").waitFor();
+    await page.waitForTimeout(900);
+    const seen = await page.evaluate(() => {
+      const panel = document.querySelector(".tzr")!.getBoundingClientRect(), side = document.querySelector(".rgt")!.getBoundingClientRect();
+      return { left: [...document.querySelectorAll(".rd button, .rd text")].filter((e) => getComputedStyle(e).visibility !== "hidden" && e.getBoundingClientRect().width).length, fills: Math.abs(panel.left - side.left) < 1 && Math.abs(panel.right - side.right) < 1 && panel.right <= innerWidth };
+    });
+    assert.deepEqual(seen, { left: 0, fills: true }, `${width} wide`);
+    await page.getByRole("button", { name: "Back to today’s radar" }).click();
+    await page.waitForTimeout(900);
+    assert.equal(await page.locator(".asks").count(), 0);
+    assert.ok(await page.locator(".rd .dt").first().isVisible(), `${width} wide: the dots come back`);
+    await page.context().close();
+  }
+});
+
 test("Pause motion stops everything that loops, carries to the next page, and can be undone", async () => {
   const page = await radar();
   await page.waitForTimeout(400);

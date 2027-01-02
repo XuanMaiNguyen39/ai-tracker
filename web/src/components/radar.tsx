@@ -112,7 +112,7 @@ export function Radar({ data, header, sky }: { data: Data; header: ReactNode; sk
               </div>
             </div>
 
-            <div className="rgt">
+            <div className={teaser ? "rgt asks" : "rgt"}>
               <div className="rd" id="rd" ref={disc}>
                 {!opening.done && <div className="swl" aria-hidden="true" />}
                 <div className="fld" aria-hidden="true" />
@@ -136,7 +136,7 @@ export function Radar({ data, header, sky }: { data: Data; header: ReactNode; sk
                     const change = o && o.month === month ? o.percent - o.before : 0, opacity = faint(t, 0.2) < 1 ? 0.2 : playing && lit.size > 0 && !lit.has(t.id) ? 0.45 : 1;
                     const pick = () => setChosen(t.id);
                     return [
-                      <button key={t.id} type="button" className={`dt ${on && lit.has(t.id) ? "lit" : !on && !chosen && opening.done ? "inv" : ""}`} tabIndex={-1} aria-hidden="true" title={t.name} onClick={pick} style={{ left: `${(p.x / 8).toFixed(2)}%`, top: `${(p.y / 4).toFixed(2)}%`, visibility: o?.enough ? "visible" : "hidden", opacity, zIndex: chosen === t.id ? 4 : 2 }}>
+                      <button key={t.id} type="button" className={`dt ${on && lit.has(t.id) ? "lit" : !on && !chosen && opening.done ? "inv" : ""}`} tabIndex={-1} aria-hidden="true" title={t.name} onClick={pick} style={{ left: `${(p.x / 8).toFixed(2)}%`, top: `${(p.y / 4).toFixed(2)}%`, visibility: o?.enough && !teaser ? "visible" : "hidden", opacity, zIndex: chosen === t.id ? 4 : 2 }}>
                         <i style={{ "--dx": `${from[0]}px`, "--dy": `${from[1]}px`, transitionDelay: `${from[2]}s`, background: COLOURS[t.area_id], boxShadow: chosen === t.id ? "0 0 0 3px #fff" : undefined } as CSSProperties} /></button>,
                       <button key={`${t.id} name`} type="button" className="lb" aria-pressed={chosen === t.id} onClick={pick} style={{ [side === "right" ? "left" : "right"]: "78.5%", textAlign: side === "right" ? "left" : "right", top: `${(y / 4).toFixed(2)}%`, opacity }}>
                         <strong style={{ textDecoration: chosen === t.id ? "underline" : "none" }}>{!o?.enough && <i style={{ borderColor: COLOURS[t.area_id] }} />}{t.short_name}</strong>
@@ -144,10 +144,10 @@ export function Radar({ data, header, sky }: { data: Data; header: ReactNode; sk
                     ];
                   })}
                 </div>
-                <div className="tzr dk" aria-hidden={!teaser} style={{ opacity: teaser ? 1 : 0, pointerEvents: teaser ? "auto" : "none", visibility: teaser ? "visible" : "hidden" }}>
-                  <p className="mu">Coming up: {monthYear(now.month)}</p><p className="sf q">{teaser?.question}</p><p className="mu sm thx" style={{ marginTop: 8 }}>Theme it could move: {themes.find((t) => t.id === teaser?.theme_id)?.name}</p>
-                  <button type="button" className="bt" onClick={() => end(false)}>Back to today’s radar</button>
-                </div>
+              </div>
+              <div className="tzr dk" aria-hidden={!teaser} style={{ opacity: teaser ? 1 : 0, pointerEvents: teaser ? "auto" : "none", visibility: teaser ? "visible" : "hidden" }}>
+                <p className="mu">Coming up: {monthYear(now.month)}</p><p className="sf q">{teaser?.question}</p><p className="mu sm thx" style={{ marginTop: 8 }}>Theme it could move: {themes.find((t) => t.id === teaser?.theme_id)?.name}</p>
+                <button type="button" className="bt" onClick={() => end(false)}>Back to today’s radar</button>
               </div>
               <div className="cnr ph"><button type="button" className="hwb" onClick={() => setHelping(true)}>How to read it</button></div>
             </div>
