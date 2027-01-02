@@ -72,17 +72,21 @@ html { --vh: 100svh; }
   .omr .pg .hd .pmb { margin-left: auto; margin-right: -24px; }
 }
 @media (min-width: 901px) and (max-width: 1335px) { .omr .pg .hd nav { gap: 20px; } }
-@media (min-width: 901px) and (max-width: 1180px) { .omr .pg .hd { gap: 28px; } .omr .pg .hd nav { gap: 16px; } .omr .pg .hd .pmb { margin-right: -12px; } }
+@media (min-width: 901px) and (max-width: 1199px) { .omr .pg .hd { gap: 24px; } .omr .pg .hd nav { gap: 16px; } .omr .pg .hd .pmb { margin-right: -8px; } }
 /* The descriptions show wherever all five fit on one line, which is from 600 pixels. */
 @media (min-width: 600px) { .omr .pg .hd nav small { display: block; white-space: nowrap; } }
-/* The Radar page's large title gives way only as far as the menu needs. 690 pixels are the menu, the button and the gaps; 480 is the title's full width with Ping. */
-@media (min-width: 901px) and (max-width: 1170px) {
-  .on-radar .pg h1.ttl { --tw: calc(100vw - 690px); width: calc(var(--tw) * .8417); }
+/* The Radar page's large title gives way only as far as the menu needs. 698 pixels are the menu, the button and the gaps; 480 is the title's full width with Ping. */
+@media (min-width: 901px) and (max-width: 1178px) {
+  .on-radar .pg h1.ttl { --tw: calc(100vw - 698px); width: calc(var(--tw) * .8417); }
   .on-radar .pg .ttl .wd { font-size: calc(var(--tw) * .1354); line-height: calc(var(--tw) * .1208); }
   .on-radar .pg .ttl .pg0 { left: calc(var(--tw) * .8); top: calc(var(--tw) * -.0292); width: calc(var(--tw) * .2); }
 }
 @media (max-width: 900px) { .omr .pg .hd .pmb { top: 12px; width: 40px; min-height: 40px; padding: 0; justify-content: center; border: 1px solid rgba(255, 255, 255, .26); border-radius: 50%; } }
 @media (max-width: 1279px) { .omr .pg .hd .pmb span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* As an icon alone the button has a round outline, so it is easy to see and to press. Without this one rule it is the bare icon again. */
+@media (min-width: 901px) and (max-width: 1279px) { .omr .pg .hd .pmb { flex: none; width: 32px; min-height: 32px; padding: 0; justify-content: center; border: 1px solid rgba(255, 255, 255, .26); border-radius: 50%; } }
+/* In a low window the Radar page's spaces shrink, but "Replay" keeps clear of the menu above it. */
+@media (min-width: 600px) and (max-width: 900px) { .on-radar .pg .op .hd { margin-bottom: max(0px, calc(25px - var(--g))); } }
 /* With the button there, the button takes the free space. Without it, the menu does. */
 @media (min-width: 901px) and (prefers-reduced-motion: no-preference) { .omr .pg .hd .pmb + nav { margin-left: 0; } }
 

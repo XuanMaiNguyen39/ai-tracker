@@ -455,11 +455,24 @@ test("The menu is the same on every page: its place, gaps and colours, with the 
       });
       (seen[width] ??= []).push(menu);
       assert.equal(words, width >= 600, `${path} at ${width}: the descriptions show in full wherever they fit on one line`);
+      if (gap !== null && width < 1280) assert.ok((await page.locator(".pmb").boundingBox())!.width >= 32, `${path} at ${width}: the pause icon is easy to press`);
       if (gap !== null && width > 900) assert.ok(gap >= 14 && gap <= 20, `${path} at ${width}: the button is ${gap} from the menu`);
     }
   }
   for (const [width, menus] of Object.entries(seen)) assert.equal(new Set(menus).size, 1, `at ${width}: ${[...new Set(menus)].join(" or ")}`);
   await page.context().close();
+});
+
+test("In a low, narrow window Replay keeps clear of the menu", async () => {
+  for (const view of [{ width: 600, height: 640 }, { width: 700, height: 800 }, { width: 834, height: 685 }, { width: 900, height: 600 }]) {
+    const page = await radar(view);
+    const gap = await page.evaluate(() => {
+      const button = [...document.querySelectorAll("button")].find((b) => b.checkVisibility() && /^Replay/.test(b.textContent!))!;
+      return button.getBoundingClientRect().top - Math.max(...[...document.querySelectorAll("header nav a")].map((a) => a.getBoundingClientRect().bottom));
+    });
+    assert.ok(gap >= 10, `${view.width} by ${view.height}: ${gap}`);
+    await page.context().close();
+  }
 });
 
 test("The radar opening draws its stars and rings in one picture, and Ping always has both eyes and its dot", async () => {
