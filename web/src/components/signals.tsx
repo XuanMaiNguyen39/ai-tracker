@@ -1,5 +1,6 @@
 "use client";
 // The Signals page: the chart, what to do, the theme behind a signal, and the list with its filters.
+import { aChance } from "../lib/themes.ts";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { angle, point, ringOf, type Area, type Theme } from "../lib/radar.ts";
 import { LEVELS, levelName, shown, type Kind, type RatingRules } from "../lib/rating.ts";
@@ -247,7 +248,7 @@ function OnRadar({ s, name, rules, areas, themes, chances, open }: { s: Judged; 
           <p className="mu sm" style={{ margin: "0 0 12px" }}>{rules.words[s.rating.level].means}</p>
           <dl className="sc2"><div><dt>RICE score</dt><dd>{shown(s.rating.rice, 2)}</dd></div><div><dt>Need score</dt><dd>{shown(s.rating.need_score)} out of 10</dd></div></dl><p className="mu sm">The need behind it: {s.rating.need_name}.</p></div>
         <svg viewBox="0 0 296 296" className="r2p" aria-hidden="true">{small(148)}</svg>
-        <div className="t2"><p className="mu sm">Its theme</p>{theme ? <><h3>{theme.short_name}</h3><p>{chance?.enough ? `${ringOf({ percent: chance.percent } as Parameters<typeof ringOf>[0])}. We give this theme’s prediction a ${chance.percent}% chance of coming true.` : `Too early to say. It has ${chance?.independent ?? 0} of the 5 signals it needs, so it has no dot on the radar yet.`}</p></> : <p>This signal belongs to no theme yet.</p>}</div>
+        <div className="t2"><p className="mu sm">Its theme</p>{theme ? <><h3>{theme.short_name}</h3><p>{chance?.enough ? `${ringOf({ percent: chance.percent } as Parameters<typeof ringOf>[0])}. We give this theme’s prediction ${aChance(chance.percent)} of coming true.` : `Too early to say. It has ${chance?.independent ?? 0} of the 5 signals it needs, so it has no dot on the radar yet.`}</p></> : <p>This signal belongs to no theme yet.</p>}</div>
       </div>
       <p className="lk"><button type="button" className="ln" onClick={open}>Open this signal</button></p>
     </section>

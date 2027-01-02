@@ -10,7 +10,7 @@ import { angle } from "../../../lib/radar.ts";
 import { getRadar } from "../../../lib/read-radar.ts";
 import { getTheme } from "../../../lib/read-theme.ts";
 import { requireOwner } from "../../../lib/require-owner.ts";
-import { chanceLine, chart, heading, KIND, longest, PROOF, radius, record, shown, SIDE, spot, type Check, type Fact, type Measure, type Point, type ThemePage } from "../../../lib/themes.ts";
+import { aChance, chanceLine, chart, heading, KIND, longest, PROOF, radius, record, shown, SIDE, spot, type Check, type Fact, type Measure, type Point, type ThemePage } from "../../../lib/themes.ts";
 import { fullDate, monthYear, shortDate } from "../../../lib/words.ts";
 import "../../omr.css";
 import "./theme.css";
@@ -75,8 +75,8 @@ export default async function Theme({ params }: { params: Promise<{ id: string }
           {!early && <>
             {t.measures.length > 0 && <><h3>The figures, and their limits</h3><div className="g2">{t.measures.map((m) => <Number key={m.id} m={m} tone={tone} />)}</div></>}
             {t.checks.length > 0 && <h3>Our check questions</h3>}
-            {open.map((c) => <p key={c.id}><strong>{c.question}</strong> We find out by {fullDate(c.due_on)}, and give it a {Math.round(c.forecast * 100)}% chance.</p>)}
-            {answered.map((c) => <p key={c.id}><strong>{c.question}</strong> Answered: {c.answer === "void" ? "could not be decided" : c.answer}. We gave it a {Math.round(c.forecast * 100)}% chance. {c.what_happened}</p>)}
+            {open.map((c) => <p key={c.id}><strong>{c.question}</strong> We find out by {fullDate(c.due_on)}, and give it {aChance(Math.round(c.forecast * 100))}.</p>)}
+            {answered.map((c) => <p key={c.id}><strong>{c.question}</strong> Answered: {c.answer === "void" ? "could not be decided" : c.answer}. We gave it {aChance(Math.round(c.forecast * 100))}. {c.what_happened}</p>)}
             {t.checks.length > 0 && <p className="mu sm">{ourRecord(t.checks)}</p>}
           </>}
         </details></section>

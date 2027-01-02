@@ -1,7 +1,7 @@
 /** The sums behind a theme's page. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chanceLine, chart, heading, endOf, longest, radius, record, shown, type Check, type Measure } from "../src/lib/themes.ts";
+import { aChance, chanceLine, chart, heading, endOf, longest, radius, record, shown, type Check, type Measure } from "../src/lib/themes.ts";
 
 const shape = { left: 180, right: 1066, top: 20, unit: 2.6 };
 
@@ -40,6 +40,7 @@ test("Our record counts only questions that were decided", () => {
 test("A chance is said in plain words, and a doubtful prediction is called a test", () => {
   assert.equal(chanceLine(70), "We give this a 70% chance.");
   assert.equal(chanceLine(80), "We give this an 80% chance.");
+  assert.deepEqual([8, 11, 18, 70, 85, 90].map(aChance), ["an 8% chance", "an 11% chance", "an 18% chance", "a 70% chance", "an 85% chance", "a 90% chance"]);
   assert.equal(chanceLine(50), "We give this a 50% chance, so it could go either way.");
   assert.equal(chanceLine(20), "We give this only a 20% chance, so we do not expect it to happen.");
   assert.deepEqual([heading(20), heading(40), heading(null)].map((h) => h.split(",")[0]), ["What we are testing", "Our prediction", "Our prediction"]);

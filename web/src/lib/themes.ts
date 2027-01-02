@@ -28,10 +28,11 @@ export const KIND = { company: "Company", competitor: "Competitor", free: "Free 
 export const SIDE: Record<Side, string> = { towards: "Makes the prediction more likely", against: "Makes it less likely", background: "Background" };
 /** What we say about a chance. Under 40% we do not expect it, so it is not called our prediction. */
 export const heading = (percent: number | null) => (percent !== null && percent < 40 ? "What we are testing, not happened yet" : "Our prediction, not happened yet");
+/** "a 70% chance" or "an 85% chance". */
+export const aChance = (percent: number) => `${percent === 8 || percent === 11 || percent === 18 || (percent >= 80 && percent < 90) ? "an" : "a"} ${percent}% chance`;
 export function chanceLine(percent: number): string {
-  const a = percent === 8 || percent === 11 || percent === 18 || (percent >= 80 && percent < 90) ? "an" : "a";
-  if (percent >= 60) return `We give this ${a} ${percent}% chance.`;
-  return percent >= 40 ? `We give this ${a} ${percent}% chance, so it could go either way.` : `We give this only ${a} ${percent}% chance, so we do not expect it to happen.`;
+  if (percent >= 60) return `We give this ${aChance(percent)}.`;
+  return percent >= 40 ? `We give this ${aChance(percent)}, so it could go either way.` : `We give this only ${aChance(percent)}, so we do not expect it to happen.`;
 }
 /** The last day of a month given by its first. */
 export const endOf = (month: string) => { const d = new Date(`${month}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1, 0); return d.toISOString().slice(0, 10); };
